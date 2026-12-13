@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Dungeon Maker</title><meta name="claude:search" content="A 3D dungeon-keeper strategy game. You build a dungeon from room plans, place traps and minions, then watch hero parties raid it. Spend leftover loot on perk cards between rounds. Looks like a low-poly isometric tower-defense game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1d1726"><meta name="mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#0d0912;--panel:#1d1726;--line:#3a2d4a;--ink:#e9dff2;--dim:#9a8cab;--gold:#ffb347;--ok:#6fe39a;--bad:#ff6b6b;--top:46px;--sheet:250px;--appw:min(100vw,430px,max(320px,60vh));--gx:calc((100vw - var(--appw)) / 2)}
+@supports(height:1dvh){:root{--appw:min(100vw,430px,max(320px,60dvh))}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.4 "Segoe UI",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+#stage{touch-action:none;position:fixed;left:var(--gx);right:var(--gx);top:var(--top);bottom:var(--sheet);cursor:crosshair}
+body::before,body::after{content:'';position:fixed;top:0;bottom:0;width:var(--gx);background:#060408;z-index:35}body::before{left:0}body::after{right:0}
+#gl{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+#side{position:fixed;left:var(--gx);right:var(--gx);bottom:0;background:var(--panel);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;z-index:1}
+#head{position:fixed;top:0;left:var(--gx);right:var(--gx);height:var(--top);background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:6px;padding:0 8px;z-index:8}
+h1{font-size:20px;margin:0;color:var(--gold);letter-spacing:.5px}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:1.5px;color:var(--dim);margin:0 0 6px;display:flex;justify-content:space-between}
+select,button{background:#2b2138;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 9px;font:inherit;cursor:pointer}
+button:hover{background:#3a2d4a}button.on{border-color:var(--gold);color:var(--gold)}
+ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+li{display:flex;gap:9px;align-items:center;background:#261d31;border:1px solid var(--line);border-radius:8px;padding:5px 9px}
+li.ok{border-color:var(--ok);background:#1f2d2a}
+li .ic{font-size:21px;width:28px;text-align:center}
+li div{flex:1}li small{display:block;color:var(--dim);font-size:12px}
+li .chk{font-size:16px;color:var(--dim)}li.ok .chk{color:var(--ok)}
+.tilerow{display:grid;grid-template-columns:1fr 92px 96px;gap:6px;align-items:end}
+.cardbox{position:relative;border:2px solid var(--line);border-radius:8px;background:#241b2e;overflow:hidden}
+.cardbox.cur{border-color:var(--gold);touch-action:none;cursor:grab}
+.cardbox>div{height:108px}.cardbox.nx>div{height:74px}
+#deckinfo{font-size:12px;color:var(--dim);text-align:center;line-height:16px;margin-bottom:4px;white-space:nowrap}
+.btns{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:4px;height:112px}.btns button{padding:0;font-size:20px}
+#tileov{position:fixed;left:0;top:0;z-index:12;pointer-events:none}
+#tstats{position:absolute;left:5px;top:5px;display:flex;flex-direction:column;gap:2px}#tstats span{background:#150e1ccc;border-radius:9px;padding:0 6px;font-size:12px;line-height:18px;white-space:nowrap}#tstats b{margin-left:3px}
+#binfo{position:absolute;right:4px;top:4px;width:28px;height:28px;min-height:0;padding:0;border-radius:14px;pointer-events:auto;font:italic 700 15px Georgia,serif;background:#150e1ce6}#binfo.on{border-color:var(--gold);color:var(--gold)}
+#note{position:fixed;left:calc(var(--gx) + 8px);right:calc(var(--gx) + 8px);bottom:calc(var(--sheet) + 30px);z-index:27;display:flex;flex-direction:column;gap:5px;pointer-events:none;font-size:13px}
+#note>div{background:#1a1224f2;border:1px solid var(--line);border-radius:9px;padding:6px 10px;pointer-events:auto}#note>div:empty{display:none}
+.yes{color:var(--ok)}.no{color:var(--bad)}.hid{color:#b79aff}
+#overlay{position:fixed;left:var(--gx);right:var(--gx);top:var(--top);bottom:var(--sheet);display:none;align-items:center;justify-content:center;background:rgba(10,6,14,.6);z-index:40}
+#overlay.show{display:flex}
+#ovc{background:var(--panel);border:2px solid var(--gold);border-radius:12px;margin:0 12px;padding:18px;text-align:center;max-width:380px}
+#ovc h3{margin:0 0 8px;color:var(--gold);font-size:22px}
+#ovc p{margin:0 0 14px;color:var(--dim)}
+#ovc button{margin:0 4px}
+#bsend2{flex:1;height:42px;font-size:15px;background:#4a3320;border:1px solid var(--gold);color:var(--gold);font-weight:700;border-radius:8px}#bsend2:disabled{opacity:.5}
+.sendrow{display:flex;gap:6px;align-items:stretch}
+#nextraid{display:flex;align-items:center;gap:4px;max-width:45%;overflow:hidden;white-space:nowrap;padding:0 4px}#nextraid span{padding:0 3px;font-size:16px}
+#contract{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;min-height:92px}
+li.plan{flex-direction:column;justify-content:flex-start;gap:2px;padding:5px 4px;text-align:center;min-width:0}
+li.plan .ic{font-size:22px;line-height:1.2;width:auto}li.plan b{font-size:12px;line-height:1.15}
+.rqs{flex:none!important;display:flex;flex-wrap:wrap;justify-content:center;gap:3px;margin-top:auto}.rqs span{font-size:11px;line-height:16px;border:1px solid var(--line);border-radius:8px;padding:0 5px;white-space:nowrap;color:var(--bad)}.rqs span.ok{color:var(--ok)}
+li.plan{cursor:pointer}li.plan.ready{border-color:#8a6a2a;background:#2f2436}li.plan.sel{border-color:var(--gold);background:#3a2b1c;box-shadow:0 0 0 1px var(--gold)}
+.tag{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--gold);border:1px solid #6a5030;border-radius:4px;padding:0 4px;margin-left:4px;font-weight:400}
+li small.st{color:#c9b88a}li.ok small.st{color:var(--ok)}.dim{color:var(--dim)}
+.log{max-height:36vh;overflow:auto;text-align:left;font-size:13px;margin:0 0 12px;display:flex;flex-direction:column;gap:5px}.log .ls{background:#261d31;border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+@media(pointer:coarse){button,select{min-height:38px}}
+
+.hb{position:fixed;left:0;top:0;pointer-events:none;z-index:29;will-change:transform;display:flex;flex-direction:column;align-items:center;gap:1px}
+.hb .bl{font-size:12px;line-height:12px;text-shadow:0 0 3px #000,0 0 3px #000;white-space:nowrap}.hb .bl em{font-style:normal;font-size:11px;color:#ffd23a;font-weight:700;margin-left:2px}
+.hb.full .hpbar{display:none}.hb.lair.full{visibility:hidden}
+.hpbar{width:34px;height:6px;background:#000c;border:1px solid #000;border-radius:3px;overflow:hidden}
+.hpbar i{display:block;height:100%;width:100%;background:#e5534b;transition:width .35s}.hb.hero .hpbar{border-color:var(--pc,#000)}.hb.hero i{background:#5ac85a}
+.hb.lair .hpbar{width:52px;height:8px;border-color:#ff8a4a}.hb.lair i{background:#ff8a4a}
+.bub{position:fixed;left:0;top:0;pointer-events:none;z-index:31;max-width:210px;background:#fffbe8f2;color:#2a1f10;font-size:12px;font-weight:600;line-height:1.25;padding:4px 8px;border-radius:9px;box-shadow:0 2px 8px #000a;text-align:center;will-change:transform;animation:fin .2s}
+.bub::after{content:'';position:absolute;left:50%;bottom:-6px;margin-left:-5px;border:5px solid transparent;border-top-color:#fffbe8f2;border-bottom:0}
+.bub.warn{background:#ffe4b8f2}.bub.warn::after{border-top-color:#ffe4b8f2}.bub.bad{background:#ffd0c8f2;color:#5a1410}.bub.bad::after{border-top-color:#ffd0c8f2}
+#feed,#partyhud{display:none!important} /* the combat log and the squad info popup are switched off (game.js still fills them; they only have to stay in the DOM) */
+#feed{position:fixed;left:12px;top:calc(var(--top,0px) + 10px);max-width:min(300px,45vw);z-index:29;pointer-events:none;font-size:12px}
+#feed div{background:#140c1cd9;border-left:3px solid #8a7aa8;padding:3px 8px;margin-top:3px;border-radius:5px;color:#ddd;animation:fin .2s}
+#feed .hh{border-color:#ffd23a}#feed .mm{border-color:#ff5a4a}#feed .sys{border-color:#8a7aa8;color:#b9a9d4}#feed .dec{border-color:#7ad0ff;background:#10243ae6}
+#feed b.h{color:#8fe08f}#feed b.m{color:#ff8a7a}#feed .d{color:#ffd23a;font-weight:700}#feed .dim{color:#8a9ab0}#feed .yes{color:#6fe39a}
+@keyframes fin{from{opacity:0;transform:translateX(-8px)}}
+#partyhud{position:fixed;right:calc(var(--gx) + 10px);top:calc(var(--top) + 10px);z-index:29;pointer-events:none;background:#140c1cdd;padding:7px 10px;border-radius:8px;font-size:12px;color:#ddd;width:232px;max-height:70vh;overflow:hidden}
+#partyhud .vault{margin-bottom:6px}#partyhud .vault>span{float:right}#partyhud .vault small{color:#9a8cab;font-size:11px}
+#partyhud .vbar{position:relative;height:10px;background:#000c;border-radius:5px;margin:4px 0 2px;overflow:visible}
+#partyhud .vbar i{position:absolute;top:0;height:100%;transition:width .3s,left .3s}#partyhud .vbar .sec{left:0;background:#ff5a4a;border-radius:5px 0 0 5px}#partyhud .vbar .risk{background:#ffb347;opacity:.85}
+#partyhud .vbar u{position:absolute;top:-3px;width:2px;height:16px;background:#fff;text-decoration:none}#partyhud .vbar u s{position:absolute;top:15px;left:-24px;font-size:10px;color:#fff;text-decoration:none;white-space:nowrap}
+#partyhud .vault small{display:block;margin-top:11px}
+#partyhud .pty{border-left:3px solid var(--pc);padding-left:6px;margin-top:6px}#partyhud .pty>b{color:var(--pc);font-size:12px}
+#partyhud .hr{display:flex;align-items:center;gap:5px;margin-top:2px}#partyhud .hr .ic{width:16px;text-align:center}#partyhud .hr .nm{width:50px;overflow:hidden;white-space:nowrap}
+#partyhud .hpb{flex:1;height:6px;background:#000c;border-radius:3px;overflow:hidden}#partyhud .hpb i{display:block;height:100%;background:#5ac85a;transition:width .3s}
+#partyhud .hr.dead{opacity:.45}#partyhud .hr.dead .nm{text-decoration:line-through}#partyhud .hr.escaped{color:#ffd23a}#partyhud .ld{width:50px;text-align:right}#partyhud .stt{width:16px}
+#fxline{position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:28}#fxline g{opacity:0}#fxline line{stroke:currentColor}#fxline circle{fill:currentColor}
+#fxline line{filter:drop-shadow(0 0 3px #000)}
+#invctl{position:fixed;bottom:calc(var(--sheet) + 8px);left:50%;transform:translateX(-50%);z-index:29;display:flex;gap:5px;align-items:center;white-space:nowrap;background:#140c1cdd;padding:5px 8px;border-radius:9px}
+#invctl button{padding:3px 9px}
+#ovc .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 12px}#ovc .stats div{background:#261d31;border:1px solid var(--line);border-radius:8px;padding:6px 2px}#ovc .stats b{display:block;font-size:16px;color:var(--gold)}#ovc .stats small{color:var(--dim);font-size:11px}
+#ovc{max-width:440px}
+li.plan{border-top:4px solid var(--rar,#444)}#broute.on,#invctl button.on{background:#4a3320;border-color:var(--gold)}
+small.rq{display:flex;gap:6px;align-items:baseline;margin-top:1px}small.rq i{font-style:normal;width:14px;text-align:center;font-weight:700}small.rq span{flex:1}small.rq em{font-style:normal;font-size:11px}
+small.rq.ok{color:var(--ok)}small.rq.ok i{color:var(--ok)}small.rq.no{color:#d8c8e8}small.rq.no i{color:var(--bad)}small.rq.no em{color:var(--bad);font-weight:600}
+#rpop{position:fixed;left:0;top:0;z-index:26;width:236px;background:#1a1224f2;border:1px solid #8a6a2a;border-radius:11px;padding:8px 10px 9px;box-shadow:0 6px 22px #000b;font-size:13px;color:#ddd;will-change:transform}
+#rpop .ph{display:flex;align-items:center;gap:8px}#rpop .pic{font-size:24px;width:30px;text-align:center}#rpop .pt{flex:1;line-height:1.15}#rpop .pt b{color:#ffd9a0;font-size:14px}#rpop .pt small{display:block;font-size:11px;color:var(--dim)}
+#rpop .pbtn{width:26px;height:26px;padding:0;border-radius:13px;font-size:13px;line-height:1;font-weight:700;font-family:Georgia,serif}#rpop .pbtn.on{border-color:var(--gold);color:var(--gold)}
+#rpop .pm{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;flex-wrap:wrap}#rpop .pm b{color:#ffd9a0}#rpop .pm button{padding:1px 6px;font-size:17px}
+#rpop .pr{margin-top:5px}#rpop .pst{display:flex;gap:12px;margin-top:6px;padding-top:6px;border-top:1px solid #3a2d4a}#rpop .sv{font-size:14px}#rpop .sv b{margin-left:3px;color:#fff}#rpop .sv.z{opacity:.4}
+#rpop .pd{margin-top:6px;padding-top:6px;border-top:1px solid #3a2d4a;font-size:12px;color:#bbb}#rpop .pd p{margin:0 0 5px}
+#rpop .ph2{margin-top:8px;padding-top:7px;border-top:1px solid #3a2d4a}#rpop .pa{margin-top:7px}#rpop .pa button{width:100%;padding:4px}
+@media(pointer:coarse){#rpop{width:min(260px,70vw)}#rpop .pbtn{width:34px;height:34px}}
+#hud{display:flex;align-items:center;gap:5px;flex:1;min-width:0}
+#hud .chip{background:#2b2138;border:1px solid var(--line);border-radius:12px;padding:0 6px;font-size:12px;white-space:nowrap}#hud .chip b{color:var(--gold)}
+#lootm{min-width:0;flex:1 1 90px;position:relative}#lootm .lmbar{height:20px}#lootm .lmbar i{background:#80601f}#lootm .lmbar i.low{background:#8c2f2b}#lootm .lmbar u{height:24px;opacity:.7}
+#lmtxt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;color:#fff;white-space:pre;overflow:hidden;text-shadow:0 1px 2px #000,0 0 2px #000}#lmtxt em{margin-left:4px;font-style:normal;font-weight:700;color:#ff6b6b;background:#000c;border-radius:4px;padding:0 3px}
+.lmbar{position:relative;height:11px;background:#000b;border:1px solid #000;border-radius:5px;overflow:visible}.lmbar i{display:block;height:100%;width:100%;background:#e0a833;border-radius:4px;transition:width .35s}.lmbar i.low{background:#e5534b}
+.lmbar u{position:absolute;top:-3px;width:2px;height:15px;background:#fff;text-decoration:none}
+.cbadge{position:fixed;left:0;top:0;display:none;z-index:11;will-change:transform;pointer-events:none;font-size:10.5px;line-height:1.2;text-align:right;color:var(--ink);background:#150e1ccc;border:1px solid var(--rar,#666);border-radius:6px;padding:1px 5px}.cbadge i{font-style:normal;color:var(--rar)}.cbadge em{font-style:normal;color:var(--dim);margin-left:2px}.cbadge b{display:block;color:var(--rar);font-size:10px;text-transform:uppercase;letter-spacing:.8px}
+#bdgNext em,#bdgNext b{display:none}
+.pack{color:#d9c28a}
+#ovc .lootrem{margin:0 0 10px;text-align:left}#ovc .lootrem span{font-size:12px;color:var(--dim)}#ovc .lootrem b{color:var(--gold)}#ovc .lootrem .lmbar{margin-top:3px}
+#ovc .income,#ovc .nextr{text-align:left;background:#261d31;border:1px solid var(--line);border-radius:8px;padding:7px 10px;margin:0 0 10px;font-size:13px;color:var(--ink)}
+#ovc .nextr .log{max-height:none;margin:6px 0 4px}#ovc .nextr small{display:block}
+#ovc .newc{display:inline-block;border:1px solid;border-radius:6px;padding:0 5px;margin:1px 0;font-size:12px}
+#ovc .score{margin:0 0 12px}#ovc .score b{display:block;font-size:44px;color:var(--gold);line-height:1}#ovc .score small{color:var(--dim)}
+#ovc details{text-align:left;margin:0 0 12px}#ovc details .log{margin:6px 0 0;max-height:26vh}
+#ovc{max-height:92vh;overflow-y:auto}
+@media (max-aspect-ratio:1/1),(max-width:700px){#hud{order:0;flex:1 1 auto;flex-wrap:nowrap;gap:5px}#lootm{flex:1 1 90px;order:0}#hud .chip{padding:0 6px;font-size:12px}#head{flex-wrap:nowrap}#head h1{display:none}#head .lvlrow{flex:none;display:flex;gap:5px;flex-wrap:nowrap}#head .lvlrow button{height:34px;padding:0 8px}.lmbar{height:11px}}
+#fxline{display:none} /* attack lines hidden for now */
+.lootfly{position:fixed;left:0;top:0;z-index:40;font-size:18px;pointer-events:none;filter:drop-shadow(0 0 4px #ffc23a)}
+#menuw{position:relative;flex:none}#bmenu{width:36px;height:34px;padding:0;font-size:19px;line-height:1}
+#menu{position:absolute;left:0;top:calc(100% + 4px);z-index:50;background:#1a1224;border:1px solid var(--line);border-radius:9px;padding:5px;box-shadow:0 6px 20px #000b}#menu[hidden]{display:none}#menu button{white-space:nowrap;padding:8px 18px}
+#binv{flex:none;height:34px;padding:0 9px;white-space:nowrap}#binv b{color:var(--gold)}#binv:disabled{opacity:.45}
+#inv,#help{position:fixed;left:var(--gx);right:var(--gx);top:var(--top);bottom:0;background:var(--panel);border-top:2px solid var(--gold);z-index:45;overflow-y:auto;padding:12px;-webkit-overflow-scrolling:touch}#inv[hidden],#help[hidden]{display:none}
+#help p{margin:8px 0;color:var(--dim);font-size:13px}
+#invc{display:flex;flex-direction:column;gap:7px}#invc p{margin:0}#invc h2{margin:6px 0 0}
+.invh{display:flex;justify-content:space-between;align-items:center}.invh h3{margin:0;color:var(--gold);font-size:18px}.invh button{min-width:38px;height:34px}
+.perk{display:block;text-align:left;background:#261d31;border:1px solid var(--line);border-left:5px solid var(--rar);border-radius:8px;padding:7px 9px;color:var(--ink);line-height:1.35}
+.perk.ready{border-color:var(--rar);box-shadow:0 0 9px -2px var(--rar);cursor:pointer}.perk.sel{background:#3a2b1c}.perk.off>*{opacity:.6}.perk.off>.pks{opacity:1}
+.pkh{display:flex;gap:8px;align-items:center}.pki{font-size:22px;width:28px;text-align:center}.pkh b{display:block}.pkh small{display:block;font-size:11px;color:var(--dim)}.pkh small em{font-style:normal;font-weight:700;text-transform:uppercase;letter-spacing:.6px}
+.perk p{margin:4px 0 0;font-size:12px;color:#c4b8d2}
+.pks{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:5px;font-size:12px}.pks button{padding:3px 12px}.pwhy{color:var(--bad)}.price{color:var(--gold);font-weight:700;font-size:14px}
+#overlay.full{z-index:44;bottom:0}#overlay.full #ovc{max-height:calc(100% - 16px)}#ovc .shop{display:flex;flex-direction:column;gap:8px;margin:0 0 12px}#ovc .shop .perk{width:100%;margin:0}#ovc .shop .perk p{margin:4px 0 0;color:#c4b8d2}#ovc .shop .perk:disabled{cursor:default}#ovc .purse{color:var(--gold)}
+#perkbar{position:fixed;left:50%;top:calc(var(--top) + 6px);transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(var(--appw) - 16px);background:#2a1d12f2;border:1px solid var(--gold);border-radius:10px;padding:6px 8px 6px 12px;font-size:13px}#perkbar[hidden]{display:none}#perkbar button{flex:none}
+#rpop .pperk{justify-content:space-between;flex-wrap:nowrap}#rpop .pperk button{font-size:13px}
+#binv{padding:0 7px}
+/* watching a raid: only the board, the loot meter and the playback controls */
+body.raid{--sheet:0px}
+body.raid #side{border:0;padding:0}
+body.raid #side>:not(#head),body.raid #menuw,body.raid #binv,body.raid #goldw,body.raid #note,body.raid #tileov,body.raid .cbadge{display:none!important}
+.btns svg{display:block;margin:auto}
+#drawerbox{position:fixed;left:var(--gx);right:var(--gx);top:var(--top);bottom:var(--sheet);overflow:hidden;pointer-events:none;z-index:28;display:flex;flex-direction:column;justify-content:flex-end}
+#drawer{position:relative;max-height:calc(100% - 24px);display:flex;flex-direction:column;transform:translateY(100%);transition:transform .25s ease;pointer-events:auto}#drawer.open{transform:none}
+#dtab{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);height:24px;min-height:0;padding:0 16px;font-size:12px;white-space:nowrap;background:var(--panel);border-bottom:0;border-radius:9px 9px 0 0}
+#dtab::before{content:'\25B4  '}#drawer.open #dtab::before{content:'\25BE  '}
+#dbody{overflow-y:auto;background:var(--panel);border-top:1px solid var(--line);padding:8px;display:flex;flex-direction:column;gap:6px;visibility:hidden;transition:visibility .25s}#drawer.open #dbody{visibility:visible}
+.pdet{flex:none;background:#261d31;border:1px solid var(--line);border-left:4px solid var(--rar);border-radius:8px;padding:6px 9px;font-size:13px}.pdet p{margin:3px 0 4px;color:#c4b8d2;font-size:12px}
+#foes{position:fixed;left:calc(var(--gx) + 8px);right:calc(var(--gx) + 8px);bottom:calc(var(--sheet) + 30px);max-height:calc(100% - var(--sheet) - var(--top) - 38px);overflow-y:auto;z-index:29;background:#1a1224f7;border:1px solid var(--gold);border-radius:11px;padding:8px 10px;font-size:13px}#foes[hidden]{display:none}
+#foes h4{margin:2px 0 5px;color:var(--gold);font-size:14px}#foes h4 small{color:var(--dim);font-weight:400}#foes p{margin:6px 0 0;font-size:12px;color:var(--dim)}
+.foe{background:#261d31;border:1px solid var(--line);border-radius:8px;padding:5px 8px;margin-bottom:5px}.foe span{color:var(--dim);font-size:12px}.foe small{display:block;font-size:12px;color:#c4b8d2}.foe em{font-style:normal;color:#ffd9a0}
+body.raid #drawerbox,body.raid #foes{display:none!important}
+</style></head><body>
+<div id="stage"></div>
+<canvas id="gl"></canvas>
+<span class="cbadge" id="bdgCur"></span><span class="cbadge" id="bdgNext"></span>
+<div id="overlay"><div id="ovc"></div></div>
+<div id="perkbar" hidden><span></span><button id="bperkx">Cancel</button></div>
+<div id="inv" hidden><div id="invc"></div></div>
+<div id="tileov"><div id="tstats"></div><button id="binfo" title="About this tile" aria-label="About this tile">i</button></div>
+<div id="note"><div id="tiledesc"></div><div id="placehint"></div></div>
+<div id="help" hidden><div class="invh"><h3>How to play</h3><button id="bhelpx" title="Close">✕</button></div>
+  <p><b>Goal:</b> survive as many <b>rounds</b> as you can. Each round you build a dungeon, then the invaders raid it. They are after your <b>loot</b>: props, lair hoards and the vault. The top bar shows the loot still in your dungeon, how much of it you must keep, and (during a raid, in red) how much the raiders have captured. You win a round if you keep that much (or all invaders die), and the dungeon grows bigger for the next round. Lose a round and the run is over.</p>
+  <p>Place tiles to make rooms, then play <b>room plans</b> into rooms that qualify: tap a plan, then a highlighted room. Three plans are on offer; building one replaces all three with a fresh draw (rarer plans appear in later rounds). Taking a room back brings its old offer back, never a new one.Lairs house minions (bigger rooms hold bigger packs), buffs strengthen them, traps hurt invaders. A room can hold <b>one lair and one trap</b> if each has its own space; buffs and prison cells need a room to themselves. Press <b>⚔ Send</b> when ready: invaders enter at the <b>entrance</b>, loot room by room through ordinary doors, and flee when hurt or loaded. Minions in rooms joined by a door or secret door join the fight, so a secret lair can ambush. <b>Doors start shut</b>: nothing can be seen or shot through them, and once opened they stay open for that raid. Smart minions lying in ambush stack up behind a shut door, wait a moment, then burst through it.</p>
+  <p><b>Pieces:</b> some cards are multi-tile pieces (a Hall, a Library, a Treasury...). They place as one move; every cell must be legal. Drag, rotate with R, and the ghost shows the whole piece.</p>
+  <p><b>Walls are permanent.</b> Tiles can touch any way you like: a wall against an open edge, or an open edge against a wall, leaves a plain wall there. The one restriction is <b>doors</b> and <b>secret doors</b>: they can be cut into a bare wall or open edge, or meet another door, but only if nothing blocks it. A door already on the board can't be walled over. The entrance tile never takes a door or secret door, nor does a wall facing the stairs. <b>Barred windows</b> let you see and attack through, but nobody can walk through them.</p>
+  <p>A <b>room</b> is a region joined by open edges. Each room houses minions if it has the needed open rectangle and enough Comfort 🛏️ / Warmth 🔥 / Loot 💰. <b>Secret doors</b> (violet glow) can be used only by your minions, so a room reachable only through one is a <b>hidden chamber</b> that heroes can't find. Press H to see the heroes' reach (red) and your hidden chambers (violet).</p>
+  <p><b>Income:</b> after a won round you earn gold (more the more loot you kept); every 8 gold buys an extra tile next round. Each round's tiles always hold about the same amount of loot: close to 5g per tile at first, 6g once bigger pieces turn up often. The map grows every round, a new offer of room plans is drawn, and your minions are all alive again. <b>Relics</b> only work while open floor or doors connect them to the entrance.</p>
+  <p><b>Perks:</b> every bit of loot the raiders do not steal in a raid you win also goes into your perk purse. Between rounds the shop offers three cards (common to legendary), all at the same price that climbs with each card you buy (50, 75, 100, 125, 150, 200…); every purchase makes rarer cards likelier, a reroll costs 50g, and you can keep buying until you press Finish or can no longer afford the next card; unspent loot is saved. Open <b>🎴 Perks</b> to see your cards; the ones you can use right now are lit. Pick one, then tap a highlighted room (its lair or trap) or, for a lock, a door; dungeon-wide cards just need activating. Cards stay where you put them from round to round, one of each per target, and come back to you if you take that room back (or tap a room to take a card off).</p>
+  <p><b>Controls:</b> tap a room for info. Drag the map to pan, pinch to zoom, twist to turn the view. Drag the tile onto the map (or tap a spot), then tap it again to place; tap the tile preview to rotate it. Keys: R rotate, X discard, Z undo, Q/E turn view, H invader route.</p></div>
+<div id="drawerbox"><div id="drawer"><button id="dtab" aria-expanded="false">Plan details</button><div id="dbody" inert></div></div></div>
+<div id="foes" hidden></div>
+<div id="side">
+ <div id="head"><div id="menuw"><button id="bmenu" title="Menu" aria-label="Menu">☰</button><div id="menu" hidden><button id="mnew">↻ New run</button><button id="mhelp">? How to play</button></div></div><div id="hud"><span class="chip" id="hroundw"><b id="hround">Round 1</b></span><span class="chip" id="goldw" title="Gold carried over"><i style="font-style:normal">💰</i> <b id="hgold">0</b></span><div id="lootm" title="Loot in your dungeon. Raiders win if they carry off more than the marker allows."><div class="lmbar"><i id="lmfill"></i><u id="lmlim"></u></div><span id="lmtxt"></span></div></div><button id="binv" title="Perk cards">🎴 <b id="hinv">0</b></button></div>
+ <ul id="contract"></ul>
+ <section id="tilesec" class="tilerow">
+  <div class="cardbox cur"><div id="cardCur"></div></div>
+  <div><div id="deckinfo"></div><div class="cardbox nx"><div id="cardNext"></div></div></div>
+  <div class="btns"><button id="brot" title="Rotate (R)" aria-label="Rotate tile">↻</button><button id="bdis" title="Discard (X)" aria-label="Discard tile">✕</button><button id="bundo" title="Undo (Z)" aria-label="Undo">↶</button><button id="broute" title="Show where heroes can walk (H)" aria-label="Show invader route"><svg viewBox="0 0 24 24" width="32" height="32" fill="currentColor" aria-hidden="true"><circle cx="9.6" cy="17.6" r="1.25"/><circle cx="7.2" cy="15.6" r="1.25"/><circle cx="5" cy="13.4" r="1.25"/><circle cx="3.8" cy="10.4" r="1.25"/><circle cx="12" cy="16.6" r="1.25"/><circle cx="12" cy="13.4" r="1.25"/><circle cx="12" cy="10.2" r="1.25"/><circle cx="12" cy="7" r="1.25"/><circle cx="14.4" cy="17.6" r="1.25"/><circle cx="16.8" cy="15.6" r="1.25"/><circle cx="19" cy="13.4" r="1.25"/><circle cx="20.2" cy="10.4" r="1.25"/><circle cx="12" cy="21" r="2.4"/><circle cx="3.8" cy="6" r="2" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="3" r="2" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="20.2" cy="6" r="2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button></div>
+ </section>
+ <div class="sendrow"><button id="nextraid" title="Next raid: tap for details"></button><button id="bsend2">⚔ Send the invaders</button></div>
+</div>
+<script src="lib/three/three.min.js"></script>
+<script src="perks.js?v=3"></script>
+<script src="core.js?v=845"></script>
+<script src="enemies.js?v=4"></script>
+<script src="heroes.js?v=1"></script>
+<script src="raid.js?v=8"></script>
+<script src="perkfx-c.js?v=2"></script>
+<script src="perkfx-a.js?v=2"></script>
+<script src="perkfx-b.js?v=2"></script>
+<script src="actors.js?v=804"></script>
+<script src="render3d.js?v=848"></script>
+<script src="game.js?v=849"></script>
+</body></html>
