@@ -1,7 +1,9 @@
 'use strict';
 /* UI, input and main loop */
-const $=s=>document.querySelector(s);
-let hover=null,showRoute=false,runSeed=(+new URLSearchParams(location.search).get('seed'))||randomSeed();
+const $=s=>document.querySelector(s),ic=UI.ic;
+Object.assign(SI,{c:ic('bed'),w:ic('flame'),b:ic('coin'),a:ic('orb')}); // drawn icons instead of emoji, wherever the game shows a stat
+const SEED=+new URLSearchParams(location.search).get('seed')||0; // ?seed=N replays one run: no title screen, nothing saved
+let hover=null,showRoute=false,runSeed=SEED||randomSeed();
 
 function compFeatures(comp){const c={};const add=k=>c[k]=(c[k]||0)+1;
  for(const k of comp.cells){k.e.forEach(f=>{if(f&&f!=='w'&&FEAT[f])add(FEAT[f].n)});k.s.forEach(x=>{if(x&&DECOR[x])add(DECOR[x].n)})}
@@ -19,16 +21,16 @@ function setBadge(sel,item){const el=$(sel);if(!el)return;const c=item&&item.com
  const R=RAR[c.rarity||'common'];el.style.display='block';el.style.setProperty('--rar',R.col);el.innerHTML=`<i>▦</i> ${c.w}×${c.h} <em>${c.cells.length} tiles</em><b>${R.n}</b>`}
 /* ---- raid preview: vague on purpose (hero families and party count, never exact classes or strength) ---- */
 const FAM={};for(const f in CHAINS)CHAINS[f].forEach((c,i)=>FAM[c]={f,i});
-const FAMN={warrior:['warrior','warriors','🛡️'],berserker:['berserker','berserkers','🪓'],thief:['thief','thieves','🗡️'],mage:['mage','mages','🔮'],archer:['archer','archers','🏹'],healer:['healer','healers','✨']};
+const FAMN={warrior:['warrior','warriors',ic('warrior')],berserker:['berserker','berserkers',ic('berserker')],thief:['thief','thieves',ic('thief')],mage:['mage','mages',ic('mage')],archer:['archer','archers',ic('archer')],healer:['healer','healers',ic('healer')]};
 function raidInfo(w){const cnt={};let vets=false,split=0;
  for(const p of w.parties){if(p.split)split++;for(const c of p.heroes){const f=FAM[c]||{f:'warrior',i:0};cnt[f.f]=(cnt[f.f]||0)+1;if(f.i>0)vets=true}}
  const area=[...new Set(w.parties.flatMap(p=>p.heroes).filter(c=>HERO_CLASS[c]&&HERO_CLASS[c].aoe).map(c=>HERO_CLASS[c].name+' ('+HERO_CLASS[c].aoe.name.toLowerCase()+')'))];
  return{area,parties:w.parties.length,split,vets,list:Object.entries(cnt).map(([f,n])=>FAMN[f][2]+' '+n+' '+FAMN[f][n>1?1:0])}}
-function raidHTML(w){const r=raidInfo(w);return`<b>${r.parties} part${r.parties>1?'ies':'y'}</b>${r.split?' (one splits up to loot alone)':''}: ${r.list.join(', ')}${r.vets?'. Seasoned veterans among them.':'.'}${r.area.length?`<br>💥 Area attacks: ${r.area.join(', ')}. Deadly to packs, weak against one big monster.`:''}`}
+function raidHTML(w){const r=raidInfo(w);return`<b>${r.parties} part${r.parties>1?'ies':'y'}</b>${r.split?' (one splits up to loot alone)':''}: ${r.list.join(', ')}${r.vets?'. Seasoned veterans among them.':'.'}${r.area.length?`<br>Area attacks: ${r.area.join(', ')}. Deadly to packs, weak against one big monster.`:''}`}
 function raidParties(w){/* ---- heroes: levels ---- named heroes: name, level, class family icon and abilities (hover: what it does); a legend of every ability in the wave */
  if(typeof Heroes!=='undefined'&&w.parties.every(p=>p.hs)){const seen=new Set(),AB=Heroes.AB;
   const rows=w.parties.map(p=>`<div class=ls><b>${cap(p.name)}</b>${p.split?' <span class=dim>(splits up)</span>':''}<br>`+p.hs.map(h=>{h.ab.forEach(a=>seen.add(a));
-   return`${FAMN[(FAM[h.cls]||{f:'warrior'}).f][2]} <b>${h.name}</b> <b style="color:var(--gold)">L${h.lvl}</b>${h.vet?' ⭐':''}${h.ab.length?' <small class=dim>'+h.ab.map(a=>`<span title="${AB[a].desc}">${AB[a].name}</span>`).join(', ')+'</small>':''}`}).join('<br>')+`</div>`).join('');
+   return`${FAMN[(FAM[h.cls]||{f:'warrior'}).f][2]} <b>${h.name}</b> <b style="color:var(--gold)">L${h.lvl}</b>${h.vet?' '+ic('star'):''}${h.ab.length?' <small class=dim>'+h.ab.map(a=>`<span title="${AB[a].desc}">${AB[a].name}</span>`).join(', ')+'</small>':''}`}).join('<br>')+`</div>`).join('');
   return rows+(seen.size?`<div class=ls><small class=dim>${[...seen].map(a=>'<b>'+AB[a].name+'</b>: '+AB[a].desc).join(' · ')}</small></div>`:'')}
  return w.parties.map(p=>{const cnt={};for(const c of p.heroes){const f=(FAM[c]||{f:'warrior'}).f;cnt[f]=(cnt[f]||0)+1}
  return`<div class=ls><b>${cap(p.name)}</b>${p.split?' <span class=dim>(splits up)</span>':''} ${Object.entries(cnt).map(([f,n])=>FAMN[f][2]+(n>1?'×'+n:'')+' '+FAMN[f][n>1?1:0]).join(', ')}</div>`}).join('')}
@@ -44,10 +46,10 @@ function lootStat(){const A=G.an;let t=0;for(const r of A.rooms)if(r.hero)t+=r.b
 function setLootMeter(total,captured,maxLoss,live){const f=$('#lmfill'),u=$('#lmlim'),t=$('#lmtxt'),m=$('#lootm');if(!f)return;
  const left=Math.max(0,total-captured),rem=total>0?left/total:1,keep=total>0?Math.floor(total*Math.max(0,1-maxLoss+.002))+1:0;
  f.style.width=(rem*100)+'%';f.classList.toggle('low',left<keep&&total>0);u.style.left=(Math.max(0,1-maxLoss)*100)+'%';
- t.innerHTML=`<b>${Math.round(left)}</b>g · keep ${keep}`+(live?` <em>−${Math.round(captured)}</em>`:'');
+ t.innerHTML=`${ic('coin')}<b>${Math.round(left)}g</b>${t.clientWidth>(String(Math.round(left))+keep).length*8+(live&&captured>0?128:86)?`<span style="opacity:.85">· keep ${keep}g</span>`:''}`+(live&&captured>0?`<em>−${Math.round(captured)}</em>`:'');
  m.title=`${Math.round(left)}g of loot in your dungeon. Keep at least ${keep}g to win.`+(live?` The raiders have captured ${Math.round(captured)}g.`:'')}
 function updateHud(){
- $('#hround').textContent='Round '+G.run.round;$('#hgold').textContent=G.run.gold;
+ $('#hround').textContent=(innerWidth<380?'R':'Round ')+G.run.round;$('#hgold').textContent=G.run.gold;
  $('#hgold').parentElement.title=`Gold carried over: every ${CAMP.tileCost}g buys one extra tile for a later round`;
  const R=!invading&&G.result&&G.result.summary;
  if(R)setLootMeter(R.lootTotal,R.lootStolen,R.maxLoss,true);else setLootMeter(lootStat().total,0,G.L.maxLoss,false)}
@@ -72,51 +74,54 @@ function packText(p,i,room){
  return`${n} ${nm}${n>1?'s':''} (${growthText(p)})`+(open&&more?` · next in ${more} more tile${more>1?'s':''}`:open&&n>=growthRule(p).max?' · full':'')}
 function planRows(p,i){
  const d=planDims(p),best=bestRoom(p,i);
- const rows=[{ok:!!(best&&best.pfit[i].rect),ic:'▦',txt:sizeText(p),cur:best?(p.site?'none yet':best.cells.length+(best.cells.length===1?' tile':' tiles')):'no room'}];
+ const rows=[{ok:!!(best&&best.pfit[i].rect),sp:1,ic:ic('grid'),txt:sizeText(p),cur:best?(p.site?'none yet':best.cells.length+(best.cells.length===1?' tile':' tiles')):'no room'}];
  for(const k of SKEYS)if(d.need[k]){const have=best?best[k]:0;rows.push({ok:have>=d.need[k],ic:SI[k],txt:SN[k],cur:have+'/'+d.need[k]})}
  return rows}
-/* offer card: name, icon and requirements only (have/need for the resources, shape for the space) */
+/* offer card: picture, name and requirements only (have/need for the resources, shape for the space) */
 function planCard(p,i){
  const tg=planTargets(i).length,R=RAR[p.rarity||'common'];
- const req=planRows(p,i).map(q=>`<span class="${q.ok?'ok':''}" title="${q.txt}">${q.ic} ${q.ic==='▦'?q.txt.replace(/ space| \(.*\)/g,''):q.cur}</span>`).join('');
- return`<li style="--rar:${R.col}" class="plan ${tg?'ready':''} ${selPlan===i?'sel':''}" data-pi="${i}" title="${p.desc||''}"><span class=ic>${planIcon(p)}</span><b>${planName(p)}</b><div class=rqs>${req}</div></li>`}
+ const req=planRows(p,i).map(q=>`<span class="${q.ok?'ok':''}" title="${q.txt}">${q.ic}${q.sp?q.txt.replace(/ space| \(.*\)/g,''):q.cur}</span>`).join('');
+ return`<li role=button tabindex=0 style="--rar:${R.col}" class="plan ${tg?'ready':''} ${selPlan===i?'sel':''}" data-pi="${i}" title="${p.desc||''}">${UI.planArt(p,'',`<span class=emo>${planIcon(p)}</span>`)}<b>${planName(p)}</b><div class=rqs>${req}</div></li>`}
 /* what the held tile adds to a room, shown down the left of its preview */
 function tileStats(cur){
  const t={c:0,w:0,b:0,a:0},add=o=>{if(o)for(const k of SKEYS)t[k]+=o[k]||0};
  for(const c of cur?cur.comp?cur.comp.cells:[cur.tile]:[]){c.s.forEach(k=>{if(k)add(DECOR[k])});c.e.forEach(f=>{if(f&&FEAT[f])add(FEAT[f])})}
- return SKEYS.filter(k=>t[k]).map(k=>`<span title="${SN[k]}">${SI[k]}<b>${t[k]}</b></span>`).join('')}
+ return SKEYS.filter(k=>t[k]).map(k=>`<span title="${SN[k]}">${SI[k]}${t[k]}</span>`).join('')}
 /* the drawer behind the tab above the offer: everything about each plan */
 function planDetail(p,i){
  const R=RAR[p.rarity||'common'],best=bestRoom(p,i),sp=p.type==='lair'&&lairSpec(p);
- const eff=sp?`${sp.hp} HP · ${sp.atk} attack each<br><span class=pack>${MIN[p.k].icon} ${packText(p,i,best)}</span>`:p.desc;
- const req=planRows(p,i).map(q=>`<small class="rq ${q.ok?'ok':'no'}"><i>${q.ok?'✓':'✗'}</i><span>${q.ic} ${q.txt}</span><em>${q.ic==='▦'&&q.ok?'':q.cur}</em></small>`).join('');
- return`<div class=pdet style="--rar:${R.col}"><b>${planIcon(p)} ${planName(p)}</b> <small style="color:${R.col}">${{lair:'Lair',buff:'Buff',trap:'Trap',prison:'Prison',relic:'Relic'}[p.type]}${p.rarity&&p.rarity!=='common'?' · '+R.n:''}</small><p>${eff}</p>${req}</div>`}
+ const eff=sp?`${sp.hp} HP · ${sp.atk} attack each<br><span class=pack>${packText(p,i,best)}</span>`:p.desc;
+ const req=planRows(p,i).map(q=>`<small class="rq ${q.ok?'ok':'no'}">${ic(q.ok?'check':'close')}<span>${q.ic} ${q.txt}</span><em>${q.sp&&q.ok?'':q.cur}</em></small>`).join('');
+ return`<div class=pdet style="--rar:${R.col}">${UI.planArt(p)}<div><b>${planName(p)}</b> <small style="color:${R.col}">${{lair:'Lair',buff:'Buff',trap:'Trap',prison:'Prison',relic:'Relic'}[p.type]}${p.rarity&&p.rarity!=='common'?' · '+R.n:''}</small><p>${eff}</p>${req}</div></div>`}
 function foesHTML(w){
  const r=raidInfo(w);
- return w.parties.map(p=>`<h4>${cap(p.name)}${p.split?' <small>(splits up to loot alone)</small>':''}</h4>`+(p.hs?p.hs.map(h=>{const C=HERO_CLASS[h.cls]||{name:h.cls};
-  return`<div class=foe><b>${FAMN[(FAM[h.cls]||{f:'warrior'}).f][2]} ${h.name}</b> <span>Level ${h.lvl} ${C.name}${h.vet?' ⭐ returning veteran':''}</span><small>❤ ${Math.round(h.hp)} HP · ⚔ ${Math.round(h.atk*10)/10} attack${C.aoe?' · 💥 '+C.aoe.name:''}</small>${h.ab.map(a=>`<small><em>${Heroes.AB[a].name}</em>: ${Heroes.AB[a].desc}</small>`).join('')}</div>`}).join(''):`<div class=foe>${p.heroes.map(c=>FAMN[(FAM[c]||{f:'warrior'}).f][2]+' '+c).join(', ')}</div>`)).join('')+(r.area.length?`<p>💥 Area attacks are deadly to packs, weak against one big monster.</p>`:'')}
+ return w.parties.map(p=>`<h4>${cap(p.name)}${p.split?' <small>(splits up to loot alone)</small>':''}</h4>`+(p.hs||p.heroes.map(c=>({cls:c}))).map(h=>{const C=HERO_CLASS[h.cls]||{name:h.cls};
+  return`<div class=foe>${UI.heroArt(h.cls)}<div><b>${h.name||C.name}</b> <span class=r>${h.lvl?'Level '+h.lvl+' '+C.name:''}${h.vet?' · '+ic('star')+' veteran':''}</span>${h.hp?`<small>${ic('heart')} ${Math.round(h.hp)} HP · ${Math.round(h.atk*10)/10} attack${C.aoe?' · '+C.aoe.name:''}</small>`:''}${(h.ab||[]).map(a=>`<small><em>${Heroes.AB[a].name}</em>: ${Heroes.AB[a].desc}</small>`).join('')}</div></div>`}).join('')).join('')+(r.area.length?`<p>Area attacks are deadly to packs, weak against one big monster.</p>`:'')}
 function setDrawer(open){if(open)closeRoom();$('#drawer').classList.toggle('open',open);$('#dbody').inert=!open;$('#dtab').setAttribute('aria-expanded',open)}
 let tileInfo=false,noteOff='';
 function updateUI(){
  if(selPerk!==null&&!perkTargets(selPerk).length)selPerk=null;
  const a=G.an,L=G.L;let h='';
  G.plans.forEach((p,i)=>{if(!planPlaced(i))h+=planCard(p,i)}); // the offer: built plans leave the list (tap their room on the map to inspect them)
- $('#contract').innerHTML=h;
+ if($('#contract').dataset.h!==h){ // rebuilt only when it changed, so the cards do not deal themselves again on every tap
+  const c=$('#contract'),key=G.run.round+':'+G.plans.map((p,i)=>planPlaced(i)?'':p.id).join();c.dataset.h=h;c.innerHTML=h;if(c.dataset.key===key)c.querySelectorAll('.plan').forEach(e=>{e.style.animationDuration='.01s,1.9s'});c.dataset.key=key}
  $('#dbody').innerHTML=G.plans.map((p,i)=>planPlaced(i)?'':planDetail(p,i)).join('');
  $('#foes').innerHTML=foesHTML(L.wave);
  if(invading){setDrawer(false);$('#foes').hidden=true}
- document.querySelectorAll('#contract .plan').forEach(li=>li.onclick=()=>pickPlan(+li.dataset.pi));
- $('#nextraid').innerHTML=L.wave.parties.map(p=>`<span title="Next raid: ${cap(p.name)}">${p.heroes.map(c=>FAMN[(FAM[c]||{f:'warrior'}).f][2]).join('')}</span>`).join('');
- $('#deckinfo').textContent=`${G.deck.length+(G.cur?1:0)} left`;
+ UI.save();
+ document.querySelectorAll('#contract .plan').forEach(li=>{li.onclick=()=>pickPlan(+li.dataset.pi);li.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();li.click()}}});
+ {const hs=L.wave.parties.flatMap(p=>p.heroes),n=hs.length>4?3:hs.length;$('#nextraid').innerHTML=hs.slice(0,n).map(c=>UI.heroArt(c)).join('')+(hs.length>n?`<small>+${hs.length-n}</small>`:'')}
+ $('#deckinfo').textContent=`${G.deck.length+(G.cur?1:0)} tile${G.deck.length+(G.cur?1:0)===1?'':'s'}`;
  $('#deckinfo').title=`This round's tiles hold ${lootText(L.lootRange)} of loot`;
- $('#tstats').innerHTML=tileStats(G.cur);$('#binfo').hidden=!G.cur;$('#binfo').classList.toggle('on',tileInfo);
+ $('#tstats').innerHTML=tileStats(G.cur);$('#tturn').textContent=G.cur?'':'All tiles placed';$('#binfo').hidden=!G.cur;$('#binfo').classList.toggle('on',tileInfo);
  document.body.classList.toggle('raid',invading);
- let t=G.cur?'':'<b>No tiles left.</b> Send the invaders when you are ready.';
- if(G.recalled.length){t='<span class=no>⚠ '+G.recalled.join(', ')+' lost its room. The offer it came from is back.</span><br>'+t;G.recalled=[]}
- if(G.perkLost&&G.perkLost.length){t='<span style="color:var(--gold)">🎴 '+G.perkLost.join(', ')+' went back to your perk cards.</span><br>'+t;G.perkLost=[]}
+ let t=G.cur?coach():'<b>No tiles left.</b> Send the invaders when you are ready.';
+ $('.btns').classList.toggle('wait',!G.cur&&!G.hist.length);$('#brot').disabled=$('#bdis').disabled=!G.cur;$('#bundo').disabled=!G.hist.length;
+ if(G.recalled.length){t='<span class=no>'+G.recalled.join(', ')+' lost its room. The offer it came from is back.</span><br>'+t;G.recalled=[]}
+ if(G.perkLost&&G.perkLost.length){t='<span style="color:var(--gold)"> '+G.perkLost.join(', ')+' went back to your perk cards.</span><br>'+t;G.perkLost=[]}
  if(selPlan!==null)t='<span class=yes>Choose a highlighted room for '+planName(G.plans[selPlan])+'. Tap the card again to cancel.</span>';
  if(selPerk!==null)t=''; // the perk bar says it
- if(G.found){const p=PLANS[G.found];t='<span class=yes>✨ You claimed the <b>'+p.name+'</b>: '+p.desc+'</span><br>'+t}
+ if(G.found){const p=PLANS[G.found];t='<span class=yes>You claimed the <b>'+p.name+'</b>: '+p.desc+'</span><br>'+t}
  if(t===noteOff)t='';else noteOff=''; // a note the player tapped away stays away until it changes
  $('#tiledesc').dataset.note=t;
  if(tileInfo&&G.cur){const d=describe(G.cur.tile,G.cur.rot,G.cur.comp);t=(d.length?d.join('<br>'):'Open floor.')+(t?'<br>'+t:'')}
@@ -124,14 +129,24 @@ function updateUI(){
  updatePerkUI();
  updateHud();
  const st=invading?'busy':G.result?(G.result.win?'next':'over'):'send';
- $('#bsend2').textContent=st==='busy'?'⚔ The raid is under way…':st==='send'?(shopPending()?'🎴 Visit the perk shop':'⚔ Send the invaders'):st==='next'?'▶ Start round '+(G.run.round+1):'↻ Start a new run';
+ $('#bsend2').innerHTML=st==='busy'?'The raid is under way':st==='send'?(shopPending()?ic('cards')+'Perk shop':ic('swords')+'Send invaders'):st==='next'?ic('play')+'Round '+(G.run.round+1):ic('rotate')+'New run';
+ $('#bsend2').classList.toggle('calm',st==='send'&&!!G.cur&&!shopPending());$('#bsend2').classList.toggle('call',st!=='busy'&&!(st==='send'&&!!G.cur&&!shopPending()));
  $('#bsend2').disabled=invading;
  setBadge('#bdgCur',G.cur);setBadge('#bdgNext',G.deck.length?mkCur(G.deck[0],0):null);
 }
+/* first run only: one hint at a time, derived from what is on the board. Done for good after the first raid */
+function coach(){
+ if(UI.store.get('tut','')==='done'||G.run.round>1||G.result||selPerk!==null)return'';const tip=(i,t)=>`<div class=coach>${ic(i)}<span>${t}</span></div>`;
+ const built=G.grid.filter(Boolean).length-G.L.start.length;
+ if(G.plans.some((p,i)=>!planPlaced(i)&&planTargets(i).length)&&!G.placed.length)return tip('bed','<b>A room is ready.</b> Tap a glowing plan, then the lit room.');
+ if(built<1)return tip('hand','<b>Drag your tile</b> onto the map next to the entrance, then tap it to place it.');
+ if(built<2)return tip('rotate','Tap the tile card to <b>turn it</b>. Open edges join into one bigger room.');
+ if(built<4)return tip('grid','Keep growing the room until a plan <b>glows</b>.');
+ return''}
 function pickPlan(i){
  if(invading)return;selPerk=null;tileInfo=false;
  if(planPlaced(i)){if(recallPlan(i)){selPlan=null;afterChange()}return}
- if(selPlan===i)selPlan=null;else if(planTargets(i).length)selPlan=i;else{selPlan=null;showBestRoom(i)}
+ if(selPlan===i)selPlan=null;else if(planTargets(i).length)selPlan=i;else{selPlan=null;UI.buzz('no');showBestRoom(i)}
  refreshCursor();updateUI()}
 /* a plan with nowhere to go yet: "build this out for that plan" */
 function showBestRoom(i){
@@ -173,7 +188,7 @@ function placeProblem(h){
  return'That does not fit here.'}
 function tryFail(h){
  if(!h||invading||!G.cur||selPlan!==null||selPerk!==null||canAct(h))return;
- const t=placeProblem(h);if(t)$('#placehint').innerHTML='<span class=no>'+t+'</span>'}
+ const t=placeProblem(h);if(t){$('#placehint').innerHTML='<span class=no>'+t+'</span>';UI.buzz('no')}}
 /* ---- room popup: tap a room on the map. Compact card (what is built, minions, comfort/warmth/loot/artifacts, mini checklist) with an (i) button for details ---- */
 let selRoomCell=-1,infoOpen=false,pop=null;
 const popRid=()=>selRoomCell>=0&&G&&G.an&&G.grid[selRoomCell]?G.an.roomOf[selRoomCell]:-1;
@@ -191,25 +206,25 @@ function buildPop(){
    else if(a==='plan'){const pi=+b.dataset.pi;closeRoom();pickPlan(pi)}})}
  const r=G.an.rooms[rid],built=roomPlans(rid),two=built.length>1;
  const stats=SKEYS.map(k=>`<span class="sv${r[k]?'':' z'}" title="${SN[k]}">${SI[k]}<b>${r[k]}</b></span>`).join('');
- const tools=`<button data-a=i class="pbtn${infoOpen?' on':''}" title="Details">i</button><button data-a=x class=pbtn title="Close">✕</button>`;
+ const tools=`<button data-a=i class="pbtn${infoOpen?' on':''}" title="Details" aria-label="Details">${ic('info')}</button><button data-a=x class=pbtn title="Close" aria-label="Close">${ic('close')}</button>`;
  const can=G.plans.map((q,i)=>i).filter(i=>!planPlaced(i)&&planTargets(i).some(t=>t.room===rid));
- const canRow=label=>`<div class=pm><span>${label}</span>${can.map(i=>`<button data-a=plan data-pi=${i} title="${planName(G.plans[i])}">${planIcon(G.plans[i])}</button>`).join('')}</div>`;
- const take=(pl,label)=>`<div class=pa><button data-a=take data-pi=${pl.pi}>↩ Take back${label}</button></div>`;
+ const canRow=label=>`<div class=pm><span>${label}</span>${can.map(i=>`<button data-a=plan data-pi=${i} title="${planName(G.plans[i])}" aria-label="${planName(G.plans[i])}">${UI.planArt(G.plans[i])}</button>`).join('')}</div>`;
+ const take=(pl,label)=>`<div class=pa><button data-a=take data-pi=${pl.pi}> Take back${label}</button></div>`;
  let h='',body='',det='';
  built.forEach((pl,n)=>{
   const p=G.plans[pl.pi],R=RAR[p.rarity||'common'],sp=p.type==='lair'&&lairSpec(p,r.open);
-  const title=`<span class=pic>${planIcon(p)}</span><div class=pt><b>${planName(p)}</b><small style="color:${R.col}">${{lair:'Lair',buff:'Buff',trap:'Trap',prison:'Prison',relic:'Relic'}[p.type]}${p.rarity&&p.rarity!=='common'?' · '+R.n:''}</small></div>`;
+  const title=`${UI.planArt(p,'pic',`<span class=emo>${planIcon(p)}</span>`)}<div class=pt><b>${planName(p)}</b><small style="color:${R.col}">${{lair:'Lair',buff:'Buff',trap:'Trap',prison:'Prison',relic:'Relic'}[p.type]}${p.rarity&&p.rarity!=='common'?' · '+R.n:''}</small></div>`;
   if(n)body+=`<div class="ph ph2">${title}</div>`;else h=`<div class=ph>${title}${tools}</div>`;
-  body+=sp?`<div class=pm title="Minions living here">${MIN[p.k].icon.repeat(Math.min(sp.n,4))}<b>×${sp.n}</b><span>${sp.hp} HP · ${sp.atk} atk${sp.n>1?' each':''}</span><span class=pack>${packText(p,pl.pi,r)}</span></div>`:`<div class=pm><span>${p.desc}</span></div>`;
-  const d=planDims(p),rows=[{ok:true,ic:'▦',txt:p.site==='hall'&&p.perTile/* enemies: Closing Walls has dps, not perTile */?'hallway '+Math.max(pl.rect.w,pl.rect.h)+' tiles long ('+p.perTile*Math.max(pl.rect.w,pl.rect.h)+' damage)':sizeText(p)}];for(const k of SKEYS)if(d.need[k]){const ok=r[k]>=d.need[k];rows.push({ok,ic:SI[k],txt:SN[k]+' '+r[k]+'/'+d.need[k],cur:r[k]+'/'+d.need[k]})}
-  body+=`<div class=pr>${rows.map(q=>`<small class="rq ${q.ok?'ok':'no'}"><i>${q.ok?'✓':'✗'}</i><span>${q.ic} ${q.txt}</span></small>`).join('')}</div>`;
+  body+=sp?`<div class=pm title="Minions living here"><b>${sp.n} ${MIN[p.k].name}${sp.n>1?'s':''}</b><span>${sp.hp} HP · ${sp.atk} atk${sp.n>1?' each':''}</span><span class=pack>${packText(p,pl.pi,r)}</span></div>`:`<div class=pm><span>${p.desc}</span></div>`;
+  const d=planDims(p),rows=[{ok:true,ic:ic('grid'),txt:p.site==='hall'&&p.perTile/* enemies: Closing Walls has dps, not perTile */?'hallway '+Math.max(pl.rect.w,pl.rect.h)+' tiles long ('+p.perTile*Math.max(pl.rect.w,pl.rect.h)+' damage)':sizeText(p)}];for(const k of SKEYS)if(d.need[k]){const ok=r[k]>=d.need[k];rows.push({ok,ic:SI[k],txt:SN[k]+' '+r[k]+'/'+d.need[k],cur:r[k]+'/'+d.need[k]})}
+  body+=`<div class=pr>${rows.map(q=>`<small class="rq ${q.ok?'ok':'no'}">${ic(q.ok?'check':'close')}<span>${q.ic} ${q.txt}</span></small>`).join('')}</div>`;
   body+=cardsOn(pl).map(c=>perkLine(c,'')).join('');
   if(two)body+=take(pl,' '+planName(p));
   det+=`<p>${two?'<b>'+planName(p)+':</b> ':''}${p.type==='lair'?'Houses '+(sp.n>1?sp.n+' ':'a ')+MIN[p.k].name.toLowerCase()+(sp.n>1?'s':'')+' that '+(MIN[p.k].type==='beast'?'never leave this room, unless a hero opens one of its doors and is there':'defend this room and any room joined by a door or secret door.'):p.desc}</p><p class=dim>${p.prop||(MIN[p.k]||{}).prop||''}</p>`});
  if(!built.length){
-  h=`<div class=ph><span class=pic>${r.entrance?'🕳️':'▦'}</span><div class=pt><b>${r.entrance?'Entrance room':'Empty room'}</b><small>${r.cells.length} tiles</small></div>${tools}</div>`;
+  h=`<div class=ph><span class=pic>${ic(r.entrance?'swords':'grid')}</span><div class=pt><b>${r.entrance?'Entrance room':'Empty room'}</b><small>${r.cells.length} tiles</small></div>${tools}</div>`;
   body=can.length?canRow('Can host:'):`<div class=pm><span class=dim>No room plan fits here yet.</span></div>`;
-  det=`<p>${Object.keys(MIN).map(k=>{const f=r.fit[k],m=MIN[k];return`${m.icon} ${m.name}: `+(f.ok?'<span class=yes>fits</span>':'<span class=no>'+(!f.rect?'needs '+m.w+'×'+m.h+' open space':'needs '+f.lack.map(x=>SN[x]+' ≥'+m.need[x]).join(', '))+'</span>')}).join('<br>')}</p>`}
+  det=`<p>${Object.keys(MIN).map(k=>{const f=r.fit[k],m=MIN[k];return`<b>${m.name}</b>: `+(f.ok?'<span class=yes>fits</span>':'<span class=no>'+(!f.rect?'needs '+m.w+'×'+m.h+' open space':'needs '+f.lack.map(x=>SN[x]+' ≥'+m.need[x]).join(', '))+'</span>')}).join('<br>')}</p>`}
  else if(can.length)body+=canRow('Can also host:'); // a lair still has room for a trap, and the other way round
  body+=doorPerks(rid).map(c=>perkLine(c,' (on a door)')).join('');
  body+=(G.inv||[]).filter(c=>c.on&&c.on.rc!==undefined&&G.an.roomOf[c.on.rc]===rid).map(c=>perkLine(c,' (on this room)')).join(''); // perks: room cards
@@ -222,8 +237,8 @@ function buildPop(){
  const rid=invading?-1:popRid();if(rid<0){buildPop();return}
  const r=G.an.rooms[rid];let x=0,z=0;for(const i of r.cells){const c=cellC(i);x+=c.x;z+=c.z}
  const s=R3.toScreen(x/r.cells.length,.8,z/r.cells.length),b=$('#stage').getBoundingClientRect(),w=pop.offsetWidth,h=pop.offsetHeight;
- let px=s?s.x-w/2:b.left+20,py=s?s.y-h-16:b.top+20;
- px=Math.max(b.left+6,Math.min(b.right-w-6,px));py=Math.max(b.top+6,Math.min(b.bottom-h-6,py));
+ let px=s?s.x-w/2:b.left+20,py=s?s.y-h-16:b.top+20;const tp=$('#head').getBoundingClientRect().bottom;
+ px=Math.max(b.left+6,Math.min(b.right-w-6,px));py=Math.max(tp+2,Math.min(b.bottom-h-8,py));
  pop.style.transform='translate('+Math.round(px)+'px,'+Math.round(py)+'px)'})();
 /* ---------- perk cards: map targeting, inventory, shop (rules in core.js) ---------- */
 const perkKey=t=>t?t.kind+':'+(t.kind==='door'?t.cell+':'+t.d:t.kind==='room'?t.room:t.pi):''; // perks: room cards key by room
@@ -240,7 +255,7 @@ function boardTokens(force){
  if(selPerk!==null){const aim=perkKey(perkAt(hover));for(const t of perkTargets(selPerk))if(t.kind==='door')list.push(Object.assign({icon:perkKey(t)===aim?'🎯':'🚪'},doorMid(t)))}
  if(heroTok)list.push(heroTok);
  const sig=JSON.stringify(list);if(!force&&sig===tokSig)return;tokSig=sig;R3.setTokens(list)}
-function perkHint(){const p=perkInfo(perkCard(selPerk).id);return p.icon+' '+p.name+': '+(p.target==='door'?'tap a tile beside a 🚪 door to place it':p.target==='room'?'tap a highlighted room to place it there':'tap a highlighted room to give it to the '+p.target+' there')+'.'}
+function perkHint(){const p=perkInfo(perkCard(selPerk).id);return p.name+': '+(p.target==='door'?'tap a tile beside a marked door':p.target==='room'?'tap a highlighted room to place it there':'tap a highlighted room to give it to the '+p.target+' there')+'.'}
 function updatePerkUI(){
  const n=(G.inv||[]).length,b=$('#binv');$('#hinv').textContent=n;b.disabled=invading;b.classList.toggle('on',selPerk!==null||(!invading&&(G.inv||[]).some(c=>!c.on&&!perkWhy(c.uid))));
  b.title=n+' perk card'+(n===1?'':'s')+' · '+(G.run.purse||0)+'g to spend at the next shop';
@@ -248,18 +263,18 @@ function updatePerkUI(){
  if(!$('#inv').hidden){if(invading)closeInventory();else renderInventory()}}
 const perkHead=(p,extra)=>{const R=RAR[p.rarity];return`<div class=pkh><span class=pki>${p.icon}</span><div><b>${p.name}</b><small><em style="color:${R.col}">${R.n}</em> · For: ${p.who}</small></div>${extra||''}</div><p>${p.desc}</p>`};
 function perkWhere(c){if(c.on.dungeon)return'Active for the whole dungeon';if(c.on.cell!==undefined)return'Placed on a door';if(c.on.rc!==undefined)return'Placed on a room';const pl=G.placed.find(q=>q.hid===c.on.hid);return'Placed on '+(pl?planName(G.plans[pl.pi]):'a room')}
-function perkLine(c,note){const p=perkInfo(c.id);return`<div class="pm pperk" title="${p.desc}"><span>${p.icon} <b style="color:${RAR[p.rarity].col}">${p.name}</b>${note}</span>${G.result?'':`<button data-a=perk data-uid=${c.uid} title="Take back">↩</button>`}</div>`}
+function perkLine(c,note){const p=perkInfo(c.id);return`<div class="pm pperk" title="${p.desc}"><span>${p.icon} <b style="color:${RAR[p.rarity].col}">${p.name}</b>${note}</span>${G.result?'':`<button data-a=perk data-uid=${c.uid} title="Take back" aria-label="Take back">${ic('undo')}</button>`}</div>`}
 function renderInventory(){
  const list=(G.inv||[]).filter(c=>perkInfo(c.id)).sort((a,b)=>{const p=perkInfo(a.id),q=perkInfo(b.id);return RAR[p.rarity].i-RAR[q.rarity].i||p.name.localeCompare(q.name)||a.uid-b.uid});
- let h=`<div class=invh><h3>Perk cards (${list.length})</h3><button id=invx title="Close">✕</button></div><p class=dim>💰 <b>${G.run.purse||0}g</b> saved loot to spend at the next shop.</p>`,rar='';
+ let h=`<div class=invh><h3>Perk cards</h3><button id=invx title="Close" aria-label="Close">${ic('close')}</button></div><div class=scroll><p class=dim><span class=purse>${ic('coin')} ${G.run.purse||0}g</span> to spend at the next shop</p>`,rar='';
  if(!list.length)h+='<p class=dim>No cards yet. After each raid you win, the loot the heroes did not steal buys perk cards.</p>';
  for(const c of list){const p=perkInfo(c.id),R=RAR[p.rarity],why=c.on?'':perkWhy(c.uid),ready=!c.on&&!why;
   if(p.rarity!==rar){rar=p.rarity;h+=`<h2 style="color:${R.col}">${R.n}</h2>`}
-  const state=c.on?`<span class=yes>✓ ${perkWhere(c)}</span>${G.result?'':`<button data-take=${c.uid}>↩ Take back</button>`}`:ready?`<span class=yes>Ready</span><button data-use=${c.uid}>${p.target==='dungeon'?'Activate':selPerk===c.uid?'Cancel':'Place'}</button>`:`<span class=pwhy>✗ ${why}</span>`;
+  const state=c.on?`<span class=yes>${ic('check')} ${perkWhere(c)}</span>${G.result?'':`<button data-take=${c.uid}>Take back</button>`}`:ready?`<span class=yes>Ready</span><button class=cta data-use=${c.uid}>${p.target==='dungeon'?'Activate':selPerk===c.uid?'Cancel':'Place'}</button>`:`<span class=pwhy>${why}</span>`;
   h+=`<div class="perk ${ready?'ready':c.on?'placed':'off'}${selPerk===c.uid?' sel':''}" style="--rar:${R.col}" ${ready?'data-use='+c.uid:''}>${perkHead(p)}<div class=pks>${state}</div></div>`}
- $('#invc').innerHTML=h;$('#invx').onclick=closeInventory}
-function openInventory(){if(invading)return;closeRoom();$('#inv').hidden=false;renderInventory()}
-function closeInventory(){$('#inv').hidden=true}
+ {const o=$('#invc .scroll'),y=o?o.scrollTop:0;$('#invc').innerHTML=h+'</div>';$('#invc .scroll').scrollTop=y}$('#invx').onclick=closeInventory}
+function openInventory(){if(invading)return;closeRoom();setDrawer(false);$('#inv').hidden=false;modal();renderInventory()}
+function closeInventory(){$('#inv').hidden=true;modal()}
 function toggleInventory(){if(selPerk!==null)cancelPerk();if($('#inv').hidden)openInventory();else closeInventory()}
 function cancelPerk(){selPerk=null;refreshCursor();updateUI()}
 /* pick up a card: dungeon cards act at once, the others wait for a click on a highlighted target. Picking it again puts it down. */
@@ -269,66 +284,77 @@ function pickPerk(uid){
  const c=perkCard(uid);if(!c||perkWhy(uid))return;
  if(perkInfo(c.id).target==='dungeon'){if(placePerk(uid)){selPerk=null;afterChange()}return}
  selPlan=null;selPerk=uid;perkPt=null;hover=null;refreshCursor();updateUI()}
+/* ---------- dialogs: head (h3 + line), a scrolling body and a footer that never scrolls away ---------- */
+const modal=()=>document.body.classList.toggle('modal',$('#overlay').classList.contains('show')||!$('#inv').hidden||!$('#help').hidden||!$('#set').hidden); // the 3D cards behind a dialog are not drawn
+function ovShow(o,binds){const c=$('#ovc');c.className=o.cls||'';c.innerHTML=`<header><h3>${o.title}</h3>${o.sub?`<p>${o.sub}</p>`:''}</header><div class=obody>${o.body||''}</div><footer>${o.foot}</footer>`;setDrawer(false);closeRoom();$('#overlay').classList.add('show');modal();
+ for(const id in binds){const b=c.querySelector('#'+id);if(b)b.onclick=binds[id]}UI.countUp(c);const f=c.querySelector('footer .cta');if(f&&!Look.coarse)f.focus({preventScroll:true})}
+function ovHide(){$('#overlay').classList.remove('show');modal()}
 /* the shop between rounds: every card costs the same (the price climbs with each purchase), reroll for 50g, buy as many as you can afford, then Finish */
+let shopY=0;
 function showShop(){
  if(!shopPending()){showRoundStart();return}
- closeInventory();const offer=shopOffer(),price=shopPrice(),st=shopState(),binds={skip:()=>{skipShop();updateUI();showRoundStart()}},rwhy=rerollWhy();
- const again=()=>{updateUI();if(shopPending())showShop();else showRoundStart()};
- const cards=offer.map((id,i)=>{const p=perkInfo(id),why=shopWhy(i);binds['buy'+i]=()=>{if(buyPerk(i))again()};
-  return`<button id=buy${i} class="perk shopc ${why?'off':'ready'}" style="--rar:${RAR[p.rarity].col}" ${why?'disabled':''}>${perkHead(p)}<div class=pks><span class=price>💰 ${price}g</span><span class="${why?'pwhy':'yes'}">${why?'✗ '+why:'Buy'}</span></div></button>`}).join('');
- binds.reroll=()=>{if(rerollShop())again()};
- ovShow(`<h3>Perk shop</h3><p>Saved loot: <b class=purse>${G.run.purse||0}g</b>. Every card costs <b>${price}g</b> (rarity does not matter); each card you buy makes the rarer ones more likely, and the next one costs ${perkPrice(st.bought+1)}g.${st.bought?' Bought this round: <b>'+st.bought+'</b>.':''}</p><div class=shop>${cards}</div><button id=reroll ${rwhy?'disabled':''} title="${rwhy||'Three new cards'}">🎲 Reroll · ${REROLL_COST}g${rwhy?' ('+rwhy+')':''}</button> <button id=skip>Finish${st.bought?'':' (buy nothing, save my loot)'}</button>`,binds);
- $('#overlay').classList.add('full')}
-function ovShow(html,binds){const o=$('#overlay'),c=$('#ovc');o.classList.remove('full');c.innerHTML=html;c.scrollTop=0;o.classList.add('show');for(const id in binds){const b=c.querySelector('#'+id);if(b)b.onclick=binds[id]}}
-const ovHide=()=>$('#overlay').classList.remove('show');
+ closeInventory();const offer=shopOffer(),price=shopPrice(),st=shopState(),binds={skip:()=>{skipShop();UI.save(false);updateUI();showRoundStart()}},rwhy=rerollWhy();
+ const again=()=>{UI.save(false);updateUI();if(shopPending())showShop();else showRoundStart()};
+ const cards=offer.map((id,i)=>{const p=perkInfo(id),why=shopWhy(i);binds['buy'+i]=()=>{if(buyPerk(i)){UI.buzz('place');again()}};
+  return`<button id=buy${i} class="perk ${why?'off':'ready'}" style="--rar:${RAR[p.rarity].col}" ${why?'disabled':''}>${perkHead(p)}<div class=pks><span class=price>${ic('coin')} ${price}g</span>${why?`<span class=pwhy>${why}</span>`:'<span class=buy>Buy</span>'}</div></button>`}).join('');
+ binds.reroll=()=>{if(rerollShop()){UI.buzz('place');again()}};
+ ovShow({title:'Perk shop',sub:`<span class=purse>${ic('coin')} ${G.run.purse||0}g</span>`,body:`<div class=shop>${cards}</div><p class=dim>The next card costs ${perkPrice(st.bought+1)}g. Each one you buy makes rarer cards likelier.${st.bought?' Bought this round: '+st.bought+'.':''}</p>`,
+  foot:`<button id=reroll ${rwhy?'disabled':''} title="${rwhy||'Three new cards'}">${ic('dice')} ${REROLL_COST}g</button><button id=skip class="${offer.some((_,i)=>!shopWhy(i))&&!st.bought?'':'cta'}" style="flex:2">${st.bought?'Done':'Save my loot'}</button>`},binds)}
+const pct0=x=>Math.round(x*100)+'%';
+/* a finished raid: a lost run ends here, its save goes and its score may be the best yet */
+let newBest=false;
+function endRun(r){newBest=false;if(!UI.saving)return;if(r.win)UI.record(0,G.run.round);else{newBest=UI.record(G.run.score||0,G.run.round-1);UI.dropRun()}}
 function showResult(r){
- const S=r.summary||{},I=r.init||{heroes:[],lairs:[],parties:[]},run=G.run;
- const pct=x=>Math.round(x*100)+'%';
- let why;
- if(r.win)why=S.heroesDead===S.heroesTotal?'Every invader fell inside your dungeon.':`Only ${S.lootStolen}g of ${S.lootTotal}g (${pct(S.lootFrac)}) was carried out, under the ${pct(S.maxLoss)} limit.`;
- else why=S.lootTotal<=0?'There was nothing in your dungeon worth guarding.':`The raiders escaped with ${S.lootStolen}g of ${S.lootTotal}g (${pct(S.lootFrac)}), over the ${pct(S.maxLoss)} limit.`;
- const out={};for(const e of r.log||r.events||[]){const ty=e.e||e.t;if(ty==='die'&&String(e.who)[0]==='h')out[e.who]='<span class=no>fell'+(e.why==='trap'?' to a trap':e.why==='poison'?' to poison':'')+'</span>';else if(ty==='escape')out[e.who]='<span class=yes>escaped</span> with '+e.loot+'g';else if(ty==='timeout')out[e.who]='still inside, '+e.loot+'g'}
- const rows=I.heroes.map(h=>`<div class=ls><span class=ic>${h.icon}</span> <b>${h.title||h.name}</b>${h.lvl?' L'+h.lvl:''} <span class=dim>(${(I.parties[h.party]||{}).name||''})</span> ${out[h.id]||'<span class=dim>did not get in</span>'}</div>`).join('');
- const stats=`<div class=stats><div><b>${S.lootStolen}/${S.lootTotal}g</b><small>loot stolen (limit ${pct(S.maxLoss)})</small></div><div><b>${S.heroesDead}/${S.heroesTotal}</b><small>heroes slain</small></div><div><b>${S.heroesEscaped}</b><small>escaped</small></div><div><b>${S.lairsDestroyed}/${I.lairs.length}</b><small>lairs destroyed</small></div></div>`;
+ const S=r.summary||{},I=r.init||{heroes:[],lairs:[],parties:[]},run=G.run;let why;
+ if(r.win)why=S.heroesDead===S.heroesTotal?'Every invader fell inside your dungeon.':`Only ${S.lootStolen}g of ${S.lootTotal}g was carried out.`;
+ else why=S.lootTotal<=0?'There was nothing in your dungeon worth guarding.':`The raiders escaped with ${S.lootStolen}g of ${S.lootTotal}g. They needed ${pct0(S.maxLoss)}.`;
+ const out={},dead=new Set();for(const e of r.log||r.events||[]){const ty=e.e||e.t;if(ty==='die'&&String(e.who)[0]==='h'){dead.add(e.who);out[e.who]='<span class=no>fell'+(e.why==='trap'?' to a trap':e.why==='poison'?' to poison':'')+'</span>'}else if(ty==='escape'){dead.delete(e.who);out[e.who]='<span class=gold>escaped with '+e.loot+'g</span>'}else if(ty==='timeout')out[e.who]='still inside, '+e.loot+'g'}
+ const faces=`<div class=box><h4>The raiders</h4><div class=faces>${I.heroes.map(h=>`<div class="face ${dead.has(h.id)?'dead':''}">${UI.heroArt(h.k||h.cls||'warrior')}${h.name||h.title}<small>${out[h.id]||'did not get in'}</small></div>`).join('')}</div></div>`;
  const rem=S.lootTotal>0?1-S.lootFrac:1,thr=1-(S.maxLoss||.9);
- const meter=`<div class=lootrem><span>Loot remaining <b>${pct(rem)}</b></span><div class=lmbar><i class="${rem<=thr?'low':''}" style="width:${rem*100}%"></i><u style="left:${thr*100}%"></u></div></div>`;
+ const meter=`<div class=lootrem><span>Loot you kept <b>${pct0(rem)}</b></span><div class=lmbar><i class="${rem<=thr?'low':''}" style="width:${rem*100}%"></i><u style="left:${thr*100}%"></u></div></div>`;
+ const stats=`<div class=stats><div><b>${S.lootStolen}g</b><small>stolen</small></div><div><b>${S.heroesDead}/${S.heroesTotal}</b><small>slain</small></div><div><b>${S.heroesEscaped}</b><small>escaped</small></div><div><b>${S.lairsDestroyed}/${I.lairs.length}</b><small>lairs lost</small></div></div>`;
  if(r.win){
-  const inc=r.income||{},nr=run.round+1,nw=waves(nr,run.seed),tiles=inc.tiles||0;
-  ovShow(`<h3>Round ${run.round} defended!</h3><p>${why}</p><p><b>+${r.kept}</b> score for the loot you kept (total <b>${run.score}</b>)<br>🎴 The same <b>${r.kept}g</b> goes into your perk purse (now <b>${run.purse}g</b>)</p>`+meter+stats+
-   `<div class=income><b>Income</b> ${inc.base}g base + ${inc.bonusPct}% bonus for the loot you kept = <b>${inc.gold}g</b>`+(inc.carried?` + ${inc.carried}g carried`:'')+`<br>Total ${inc.total}g buys <b>${tiles} extra tile${tiles===1?'':'s'}</b> (${CAMP.tileCost}g each); ${inc.leftover}g carries over.</div>`+
-   `<div class=nextr><b>Round ${nr} brings</b><br>🧱 ${roundDeck(nr)+tiles} tiles (${tiles} bought)<br>🗺 more room to build on every side${nr>=CAMP.pocketRound?', plus a new pocket of land':''}<br>⚔ Next raid: ${raidHTML(nw)}${(r.vets||[]).length?`<br>⭐ <b>${r.vets.map(v=>v.name).join(', ')}</b> got away and will be back, one level stronger, remembering your dungeon.`:''}</div>`+
-   `<details><summary>Invader report</summary><div class=log>${rows}</div></details>`+
-   `<button id=o1>Next round ▶</button><button id=o2>Look at the dungeon</button>`,
-   {o1:()=>doNextRound(),o2:ovHide});
+  const inc=r.income||{},nr=run.round+1,nw=waves(nr,run.seed),tiles=inc.tiles||0;UI.confetti();UI.buzz('win');
+  ovShow({cls:'win',title:`Round ${run.round} defended!`,sub:why,body:`<div class=bigscore><b>+<span data-count=${r.kept}>${r.kept}</span></b><small>score, ${run.score} in total</small></div>${meter}${stats}
+   <div class=box><h4>Spoils</h4><div class=sum><span>Perk purse</span><b class=purse style="font-size:15px">${ic('coin')} ${run.purse}g</b></div><div class=sum><span>Income (${inc.base}g + ${inc.bonusPct}% bonus${inc.carried?' + '+inc.carried+'g carried':''})</span><b>${inc.total}g</b></div><div class="sum tot"><span>Extra tiles, ${CAMP.tileCost}g each</span><b>${tiles}${inc.leftover?` <span class=dim>(${inc.leftover}g left)</span>`:''}</b></div></div>
+   <div class="box warn"><h4>Round ${nr} brings</h4>${ic('grid')} ${roundDeck(nr)+tiles} tiles and more room to build${nr>=CAMP.pocketRound?', plus a new pocket of land':''}.<br>${raidHTML(nw)}${(r.vets||[]).length?`<div class=ln>${ic('star')}<span><b>${r.vets.map(v=>v.name).join(', ')}</b> got away and will be back, one level stronger, remembering your dungeon.</span></div>`:''}</div>${faces}`,
+   foot:`<button id=o2>View dungeon</button><button id=o1 class=cta>Next round</button>`},{o1:()=>doNextRound(),o2:ovHide});
  }else{
-  ovShow(`<h3>Run over</h3><p>${why}</p><div class=score><b>${run.score||0}</b><small>score: gold of loot kept · ${run.round-1} round${run.round-1===1?'':'s'} survived</small></div>`+meter+stats+
-   `<details><summary>Invader report</summary><div class=log>${rows}</div></details>`+
-   `<button id=o1>New run</button><button id=o2>Look at the dungeon</button>`,
-   {o1:()=>newRunNow(),o2:ovHide});
+  UI.buzz('lose');const b=UI.best();
+  ovShow({cls:'lose',title:'Your dungeon has fallen',sub:why,body:`<div class=bigscore><b data-count=${run.score||0}>${run.score||0}</b><small>score</small></div>${newBest?'<span class=nb>New best!</span>':`<p>${run.round-1} round${run.round-1===1?'':'s'} survived${b.score?' · best score '+b.score:''}</p>`}${meter}${stats}${faces}`,
+   foot:`<button id=o2>View dungeon</button><button id=o1 class=cta>New run</button>`},{o1:()=>newRunNow(),o2:ovHide});
  }
 }
-/* round start / intro card: what changed, what comes next (raid composition is vague on purpose) */
+/* round start / intro card: what changed, what comes next */
 function showRoundStart(){
- const run=G.run,L=G.L,r=run.round,side={0:'north',1:'east',3:'west'};let h=`<h3>Round ${r}</h3>`;
- if(r===1)h+='<p>Build a dungeon the raiders cannot loot. Place tiles, play room plans into rooms, then send the invaders. Survive as many rounds as you can.</p>';
- else{
-  const inc=run.income;h+=`<p>Your dungeon survived. The next wave is already at the gates.</p><div class=income>`;
-  const gr=run.grew;
-  if(gr)h+=`🗺 <b>The dungeon grows</b>: 1 space on every side and ${CAMP.extraGrow} more to the ${side[gr.side]}.${gr.pocket?` A pocket of ${gr.pocket.cells} spaces opens on the ${side[gr.pocket.side]} edge.`:''}<br>`;
-  if(inc)h+=`🧱 <b>${inc.tiles} extra tile${inc.tiles===1?'':'s'}</b> bought with gold (${inc.leftover}g left over).<br>`;
-  h+=`🛡 Your minions are all alive again.</div>`}
- const ls=lootStat();
- h+=`<p><small class=dim>🧱 This round's ${G.deck.length+(G.cur?1:0)} tiles hold ${lootText(L.lootRange)} of loot.</small></p>`;
- if(G.relicSite){const p=PLANS[G.relicSite.relic];h+=`<div class=nextr>✨ <b>A relic has surfaced: ${p.icon} ${p.name}.</b> ${p.desc} Connect the entrance to its tile (open floor or doors) to claim it.</div>`}
+ const run=G.run,L=G.L,r=run.round,side={0:'north',1:'east',3:'west'},th=Look.themeOf(r),newTh=r===1||Look.themeOf(r-1)!==th,ln=(i,t)=>`<div class=ln>${ic(i)}<span>${t}</span></div>`;let h='',news='';
+ const inc=run.income,gr=run.grew,ls=lootStat();
+ if(gr)news+=ln('map',`<b>The dungeon grows</b> on every side, most to the ${side[gr.side]}.${gr.pocket?` A pocket of ${gr.pocket.cells} spaces opens on the ${side[gr.pocket.side]} edge.`:''}`);
+ news+=ln('grid',`<b>${G.deck.length+(G.cur?1:0)} tiles</b> to build with${inc&&inc.tiles?`, ${inc.tiles} of them bought`:''}, holding ${lootText(L.lootRange)} of loot.`);
+ if(r>1)news+=ln('heart','Your minions are all alive again.');
+ h+=`<div class=box>${news}</div>`;
+ if(G.relicSite){const p=PLANS[G.relicSite.relic];h+=`<div class=box><h4>A relic has surfaced: ${p.name}</h4>${p.desc} Connect the entrance to its tile (open floor or doors) to claim it.</div>`}
  /* ---- heroes: levels ---- returning veterans */
- const vets=typeof Heroes!=='undefined'?Heroes.vetsOf(L.wave):[];
- if(vets.length)h+=`<div class=nextr>${vets.map(v=>'⭐ <b>'+Heroes.announce(v)+'</b>').join('<br>')}</div>`;
- h+=`<div class=nextr><b>Raid warning</b><br>${raidHTML(L.wave)}<div class=log>${raidParties(L.wave)}</div><small class=dim>The raiders win if they carry off ${pct0(L.maxLoss)} or more of your loot (${ls.limit}g of ${ls.total}g right now).</small></div>`+
-  `<button id=o1>Start building</button>`;
- ovShow(h,{o1:ovHide});
+ const vets=typeof Heroes!=='undefined'?Heroes.vetsOf(L.wave):[],heroes=L.wave.parties.flatMap(p=>p.hs||p.heroes.map(c=>({cls:c})));
+ h+=`<div class="box warn"><h4>The raiders are coming</h4><div class=faces>${heroes.map(q=>`<div class=face>${UI.heroArt(q.cls)}${q.name||''}<small>${q.lvl?'Level '+q.lvl:''}${q.vet?' '+ic('star'):''}</small></div>`).join('')}</div>${vets.map(v=>`<div class=ln>${ic('star')}<span>${Heroes.announce(v)}</span></div>`).join('')}<p style="margin-top:9px">They win if they carry off ${pct0(L.maxLoss)} or more of your loot (${ls.limit}g of ${ls.total}g right now).</p></div>`;
+ ovShow({title:`Round ${r}`,sub:r===1?'Build a dungeon the raiders cannot loot.':newTh?`You have dug down to <b>${th.name}</b>.`:th.name,body:h,foot:`<button id=o1 class=cta>Start building</button>`},{o1:ovHide});
 }
-const pct0=x=>Math.round(x*100)+'%';
 const lootText=R=>R.lo*LOOT_UNIT+'–'+R.hi*LOOT_UNIT+'g';
+/* ---------- title screen: your dungeon turns slowly behind it ---------- */
+let titleTurn=0;
+function showTitle(){
+ const sv=UI.loadRun(),b=UI.best(),el=$('#title');ovHide();closeRoom();setDrawer(false);
+ el.innerHTML=`<div><h1>Dungeon<small>Maker</small></h1></div><div class=tbtns>${b.score||b.round?`<div class=tbest>${ic('trophy')} Best score ${b.score}${b.round?` · ${b.round} round${b.round===1?'':'s'} survived`:''}</div>`:''}${sv?`<button id=t1 class=cta>Continue<small>Round ${sv.round} · score ${sv.score}</small></button><button id=t2>New run</button>`:`<button id=t2 class=cta>Play</button>`}<div class=trow><button id=t3>${ic('help')} Help</button><button id=t4>${ic('gear')} Settings</button></div></div>`;
+ el.hidden=false;document.body.classList.add('title');let sure=false;
+ const leave=()=>{el.hidden=true;document.body.classList.remove('title');if(titleTurn){R3.turn(-titleTurn/(Math.PI/2));titleTurn=0}};
+ if(sv)$('#t1').onclick=()=>{leave();if(!sv.sent&&G.run.seed===sv.g.run.seed&&G.run.round===sv.round&&!G.result){R3.intro();if(shopPending())showShop();return}resume(sv)};
+ $('#t2').onclick=e=>{if(sv&&!sure){sure=true;e.currentTarget.textContent='Abandon the saved run?';return}leave();newRunNow()};
+ $('#t3').onclick=openHelp;$('#t4').onclick=openSet}
+/* put a saved run back on the table */
+function board(d){resetUI();G=d.g;runSeed=G.run.seed;analyze();R3.resetView();R3.newBoard();refresh()}
+function resume(d){
+ board(d);R3.intro();if(d.sent){const r=invade();updateUI();endRun(r);showResult(r);return}
+ if(shopPending())showShop();else UI.banner('Round '+G.run.round,Look.themeOf(G.run.round).name)}
 let heroTok=null;
 /* ---------- 3D creatures (actors.js): minions idle in their lairs; on Send a hero party walks the route.
    The invasion is run by the raid engine (raid.js); playInvasion() draws the live engine state. ---------- */
@@ -392,12 +418,12 @@ function cellPath(a,b,secret){
  if(!prev.has(b))return[a,b];const p=[];for(let i=b;i!==-1;i=prev.get(i))p.unshift(i);return p}
 async function sendInvaders(){
  if(invading)return;selPlan=null;selPerk=null;closeInventory();
- const r=invade();
-  invading=true;beacon();closeRoom();updateUI();refreshCursor();R3.resetView();
+ $('#placehint').innerHTML='';UI.save(true);UI.store.set('tut','done');const r=invade();
+  invading=true;UI.banner('The raid begins',cap(G.L.wave.name),'',1700);UI.buzz('big');beacon();closeRoom();updateUI();refreshCursor();R3.resetView();
  const id=++invId;
  try{if(typeof Actors!=='undefined'&&R3.setActors&&typeof Raid!=='undefined')await playInvasion(r,id);else await wait(400)}catch(err){console.error(err)}
  if(id!==invId)return;
- fxEnd();R3.closeDoors();R3.resetView();invading=false;actSig='';openedLocks.clear();boardTokens();updateUI();showResult(r);
+ fxEnd();R3.closeDoors();R3.resetView();invading=false;actSig='';openedLocks.clear();boardTokens();updateUI();endRun(r);showResult(r);
 }
 /* ---- invasion playback: the raid engine (raid.js) runs live; every frame this draws its state (units, lairs, loot piles) and reacts to its events
    (damage numbers, effects, feed, bubbles, HUD, camera). Nothing here decides anything: positions, hits and deaths all come from the engine. ---- */
@@ -411,7 +437,7 @@ function fxStart(){
  fx.line=document.createElementNS('http://www.w3.org/2000/svg','svg');fx.line.id='fxline';
  for(let i=0;i<8;i++)fx.line.innerHTML+='<g><line x1=0 y1=0 x2=0 y2=0 stroke-width=3 stroke-linecap=round stroke-dasharray="7 5" /><circle r=6 /></g>';document.body.appendChild(fx.line);
  fx.ctl=document.createElement('div');fx.ctl.id='invctl';
- fx.ctl.innerHTML='<span>Speed</span>'+[1,2,4].map(s=>`<button data-s=${s}>${s}×</button>`).join('')+'<button data-s=99>Skip ⏭</button><button data-f=1 title="Camera follows the action; drag the map to look elsewhere">🎥 Follow</button>';
+ fx.ctl.innerHTML=[1,2,4].map(s=>`<button data-s=${s}>${s}×</button>`).join('')+'<button data-s=99 title="Skip to the result" aria-label="Skip to the result">'+ic('skip')+'</button><button data-f=1 title="Camera follows the action; drag the map to look elsewhere" aria-label="Follow the action">'+ic('camera')+'</button>';
  fx.ctl.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.f){inv.follow=!inv.follow;b.classList.toggle('on',inv.follow);fx.userT=-1e9;if(!inv.follow)R3.resetView()}else setSpeed(+b.dataset.s)};document.body.appendChild(fx.ctl);
  fx.ctl.querySelector('[data-f]').classList.toggle('on',inv.follow);setSpeed(inv.speed>=99?1:inv.speed);
  const loop=()=>{fx.raf=requestAnimationFrame(loop);const now=performance.now();
@@ -473,18 +499,15 @@ function markTarget(att,tgt,hero,ms){
  R3.addActor(mk(tgt,hero?0xff4a3a:0xff7a3a,1.35,.95));R3.addActor(mk(att,hero?0xffd23a:0xff9a4a,.95,.7))}
 
 /* ---- loot piles: gold heaps in every room that shrink as heroes carry the gold off ---- */
-let _pileGeo=null,_glowTex=null;
+let _pile=null;
 function makePile(x,z){
- const T3=THREE;if(!_pileGeo)_pileGeo={cyl:new T3.CylinderGeometry(1,1,1,10),ico:new T3.IcosahedronGeometry(1,0)};
- if(!_glowTex){const c=document.createElement('canvas');c.width=c.height=64;const q=c.getContext('2d'),g=q.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.35,'rgba(255,255,255,.4)');g.addColorStop(1,'rgba(255,255,255,0)');q.fillStyle=g;q.fillRect(0,0,64,64);_glowTex=new T3.CanvasTexture(c)}
- const gm=new T3.MeshStandardMaterial({color:0xffc23a,emissive:0xc88a10,emissiveIntensity:.7,metalness:.7,roughness:.35,flatShading:true}),
-  sm=new T3.SpriteMaterial({map:_glowTex,color:0xffd23a,blending:T3.AdditiveBlending,transparent:true,depthWrite:false,opacity:.55,toneMapped:false}),
-  root=new T3.Group(),g=new T3.Group();root.add(g);root.position.set(x,.07,z);
- [[.17,.05,0],[.13,.05,.05],[.08,.05,.1]].forEach(([r,h,y])=>{const m=new T3.Mesh(_pileGeo.cyl,gm);m.scale.set(r,h,r);m.position.y=y+h/2;m.castShadow=true;g.add(m)});
- for(let i=0;i<6;i++){const m=new T3.Mesh(_pileGeo.ico,gm),an=i*1.9;m.scale.setScalar(.035+.01*(i%3));m.position.set(Math.cos(an)*.15,.03+.012*(i%2),Math.sin(an)*.15);g.add(m)}
- const sp=new T3.Sprite(sm);sp.scale.set(.55,.55,1);sp.position.y=.12;g.add(sp);
- const o={group:root,done:false,s:1,tgt:1,update(dt,t){this.s+=(this.tgt-this.s)*(1-Math.exp(-dt*5));g.scale.setScalar(Math.max(.001,this.s));root.visible=this.s>.04;sm.opacity=.4+.2*Math.sin(t*3+x*5)},dispose(){gm.dispose();sm.dispose()}};
- return o}
+ const T3=THREE;if(!_pile){const r=new T3.Group(),gm=new T3.MeshStandardMaterial({color:Look.col('#ffc23a'),emissive:Look.col('#c88a10'),emissiveIntensity:.45,metalness:.8,roughness:.35}),red=new T3.MeshStandardMaterial({color:Look.col('#e0305a'),emissive:Look.col('#e0305a'),emissiveIntensity:.6}),cyl=new T3.CylinderGeometry(1,1,1,9),oct=new T3.OctahedronGeometry(1,0);
+  const put=(g,m,sx,sy,sz,px,py,pz,rx,rz)=>{const o=new T3.Mesh(g,m);o.scale.set(sx,sy,sz);o.position.set(px,py,pz);o.rotation.set(rx||0,0,rz||0);o.castShadow=true;r.add(o)};
+  [[.17,.05,0],[.13,.05,.05],[.08,.05,.1]].forEach(([q,h,y])=>put(cyl,gm,q,h,q,0,y+h/2,0));
+  for(let i=0;i<13;i++){const an=i*2.4,q=.06+.014*i;put(cyl,gm,.034,.012,.034,Math.cos(an)*q,.155-.011*i,Math.sin(an)*q,.35*Math.sin(an*3),.4*Math.cos(an*2))}
+  put(oct,red,.028,.036,.028,.05,.165,.04);put(oct,red,.022,.03,.022,-.13,.05,.1);r.updateMatrixWorld(true);const b=new Look.Batch({raw:true});b.addTree(r,new T3.Matrix4());_pile=b.finish()[0]}
+ const root=new T3.Group(),g=new T3.Group(),m=new T3.Mesh(_pile.geometry,_pile.material),gl=Look.glowMesh('#ffc83a',.8,.42);m.castShadow=true;m.rotation.y=x*7;gl.position.y=.12;g.add(m,gl);root.add(g);root.position.set(x,.07,z);
+ return{group:root,done:false,s:.01,tgt:1,update(dt){this.s+=(this.tgt-this.s)*(1-Math.exp(-dt*5));g.scale.setScalar(Math.max(.001,this.s));root.visible=this.s>.04},dispose(){gl.geometry.dispose()}}}
 
 /* the flying arrow and the rolling boulder of the shaped traps */
 function makeArrow(x,z,d){const T3=THREE,g=new T3.Group(),mk=(geo,col)=>{const m=new T3.Mesh(geo,new T3.MeshBasicMaterial({color:col,toneMapped:false}));g.add(m);return m};
@@ -499,10 +522,9 @@ function makeBoulder(x,z){const T3=THREE,g=new T3.Group(),geo=new T3.Icosahedron
 /* ---- hero look per class ---- */
 const PARTY_COL=['#ffb347','#6fd0ff','#c58cff','#7be08a'];
 const STATE_ICON={wait:'⏳',inside:'🧭',fighting:'⚔️',retreat:'↩️',dead:'☠️',escaped:'✅'};
-const LOOT_ICONS={chest:['🪙','🪙','💎'],vase:['🏺','💎','🪙'],barrels:['🪙','🍷','🪙'],artifact:['🔮','💎','✨'],book:['📜','📜','📕'],pile:['🪙','💎','🪙','📜']};
 function flyLoot(a,s){ // from the piece of loot the hero is working on (raid.js picks it)
- const icons=LOOT_ICONS[s.k]||LOOT_ICONS.pile;
- for(let n=0;n<4;n++){const el=document.createElement('span');el.className='lootfly';el.textContent=icons[n%icons.length];el.style.opacity=0;document.body.appendChild(el);
+ const icons=['coin','coin','star','coin'];Look.VFX.coins(s.x,.25,s.z,7);
+ for(let n=0;n<4;n++){const el=document.createElement('span');el.className='lootfly';el.innerHTML=ic(icons[n]);el.style.opacity=0;document.body.appendChild(el);
   const side=(Math.random()-.5)*60,lift=50+Math.random()*40,t0=fx.vt+n*90;
   (function step(){if(!el.isConnected)return;const u=(fx.vt-t0)/620;if(u>=1||!fx.raf||inv.speed>=99){el.remove();return}
    if(u>0){const p=R3.toScreen(s.x,.3,s.z),q=a.group.position,h=R3.toScreen(q.x,q.y+a.height*.6,q.z),k=u*u*(3-2*u),arc=4*u*(1-u);
@@ -533,7 +555,7 @@ function playInvasion(r,id){
    R3.addActor(a)}
   else if(a.path)a.walkPath([],{});
   a.isMinion=u.side==='m';a.place(u.x,u.z,u.yaw||0);a.y0=Actors.FY;a.group.visible=true;
-  if(u.side==='h')barFor(a,{hero:true,icon:u.icon+(u.lvl?'<small style="font-size:9px;font-weight:700">'+u.lvl+'</small>':''),col:PARTY_COL[(u.party||0)%4]}) /* ---- heroes: levels ---- level next to the class icon */;else if(u.side==='m'&&!u.hid)barFor(a);
+  if(u.side==='h')barFor(a,{hero:true,icon:ic((FAM[u.k]||{f:'warrior'}).f)+(u.lvl||''),col:PARTY_COL[(u.party||0)%4]}) /* ---- heroes: levels ---- level next to the class icon */;else if(u.side==='m'&&!u.hid)barFor(a);
   return a};
  const retire=v=>{if(!v.a)return;dropBar(v.a);v.a.done=true;v.a=null};
  for(const u of raid.units)if(u.side==='m'&&!u.risen&&u.alive){const a=takePool(u);if(a)V.set(u.id,{u,a:mkActor(u,a),hp:-1,carry:-1})}
@@ -563,7 +585,7 @@ function playInvasion(r,id){
  // ---------- effect helpers ----------
  let F=false; // true while the raid is being skipped: bookkeeping only, no effects
  const puff=(k,x,y,z,s)=>{if(!F)R3.addActor(Actors.burst(k,x,y,z,s||1))};
- const num=(a,txt,col)=>{if(F||!a)return;const p=a.group.position;R3.floatText(p.x,p.y+(a.height||.5)+.32,p.z,txt,col,14)}; // combat text is small and above the heads, so the fight stays readable
+ const num=(a,txt,col)=>{if(F||!a)return;const p=a.group.position;const v=/^-(\d+)/.exec(txt);R3.floatText(p.x,p.y+(a.height||.5)+.32,p.z,txt,col,v?Math.min(25,14+Math.sqrt(+v[1])*1.3):14)}; // above the heads; heavier blows read bigger
  const say=(a,txt,ms,cls)=>{if(!F&&a)bubble(a,txt,ms,cls)};
  const log=(txt,cls,ttl)=>{if(!F)feed(txt,cls,ttl)};
  const NM=u=>u?'<b class='+(u.side==='h'?'h':'m')+'>'+u.name+'</b>':'?';
@@ -574,14 +596,14 @@ function playInvasion(r,id){
  const leadOf=sq=>{const h=squadHeroes(sq).find(u=>actorOf(u.id));return h?actorOf(h.id):null};
  const ids=x=>x==null?[]:Array.isArray(x)?x:[x];
  const propPart=(pr,name)=>{let o=null;if(pr)pr.traverse(c=>{if(c.name===name)o=c});return o};
- const hitT={},lootT={},thr={},poisoned=new Set(),onSeen={};let breached=false,stackSaid=false,rolled=false,crushed=false,simT=0;
+ const hitT={},lootT={},thr={},poisoned=new Set(),risen=new Set(),onSeen={};let breached=false,stackSaid=false,rolled=false,crushed=false,simT=0;
  const every=(key,sec)=>{if(thr[key]!==undefined&&simT-thr[key]<sec)return false;thr[key]=simT;return true}; // throttle feed lines / numbers that would repeat every second
  const rollBoulder=(x0,z0,x1,z1,speed,room)=>{if(rolled)return;rolled=true;
   const rid=room!==undefined?room:A.roomOf[cellAt({x:x0,z:z0})],pl=G.placed.find(q=>A.roomOf[q.rect.y*N+q.rect.x]===rid&&G.plans[q.pi].site==='deadend'),pr=pl&&R3.propAt(pl.rect.x,pl.rect.y);
   const idol=propPart(pr,'idol'),rk=propPart(pr,'boulderRock');if(idol)idol.visible=false;if(rk)rk.visible=false;if(F)return;
   const L=Math.max(.05,Math.hypot(x1-x0,z1-z0)),d=[(x1-x0)/L,(z1-z0)/L],rock=makeBoulder(x0,z0);R3.addActor(rock);
   tween(L/(speed||3)*1000,u=>{const s=L*u;rock.group.position.x=x0+d[0]*s;rock.group.position.z=z0+d[1]*s;rock.spin(d,s);
-   if(u>=1&&!rock.fin){rock.fin=true;for(let i=0;i<4;i++)puff('dust',rock.group.position.x+(Math.random()-.5)*.5,.25,rock.group.position.z+(Math.random()-.5)*.5,1.7)}})};
+   if(!rock.fin&&Math.random()<.5)R3.shake(.045);if(u>=1&&!rock.fin){rock.fin=true;R3.shake(.25);UI.buzz('big');for(let i=0;i<4;i++)puff('dust',rock.group.position.x+(Math.random()-.5)*.5,.25,rock.group.position.z+(Math.random()-.5)*.5,1.7)}})};
  const shootArrow=(x0,z0,x1,z1,speed)=>{if(F)return;const L=Math.max(.05,Math.hypot(x1-x0,z1-z0)),d=[(x1-x0)/L,(z1-z0)/L],arr=makeArrow(x0,z0,d);R3.addActor(arr);
   tween(L/(speed||5)*1000,u=>{arr.group.position.x=x0+(x1-x0)*u;arr.group.position.z=z0+(z1-z0)*u;if(u>=1&&!arr.done){arr.done=true;puff('hit',x1,.35,z1,.8)}})};
  const hurt=(id,dmg,col,kind)=>{const a=actorOf(id);if(!a)return;hitT[id]=simT;num(a,'-'+Math.round(dmg),col);if(!F&&a.alive&&a.hit)a.hit(kind||'hit')};
@@ -591,7 +613,7 @@ function playInvasion(r,id){
   const al=Math.max(0,Math.min(1,(simT-raid.t)/DT));
   for(const u of raid.units){uMap.set(u.id,u);let v=V.get(u.id);if(!v){v={u,a:null,hp:-1,carry:-1};V.set(u.id,v)}
    if(v.a&&u.alive&&!v.a.alive)retire(v); // respawned / raised again: a fresh body
-   if(!v.a){if((!u.visible&&!u.hid)||!u.alive||u.gone)continue;v.a=mkActor(u,null);v.hp=v.carry=-1;
+   if(!v.a){if((!u.visible&&!u.hid)||!u.alive||u.gone)continue;v.a=mkActor(u,null);v.hp=v.carry=-1;if(!F&&(risen.delete(u.id)||(u.side==='m'&&simT>.5))){v.a.rise();const p=v.a.group.position;R3.addActor(Look.ring(p.x,.1,p.z,.6,'#b07aff',.6))}
     if(u.side==='h'&&!breached&&!stackSaid){stackSaid=true;say(v.a,'Stack up…',1800)}
     if(onSeen[u.id]){say(v.a,onSeen[u.id],1800);delete onSeen[u.id]}}
    const a=v.a,p=a.group.position,x=u.px!=null?u.px+(u.x-u.px)*al:u.x,z=u.pz!=null?u.pz+(u.z-u.pz)*al:u.z,dx=x-p.x,dz=z-p.z;
@@ -616,7 +638,7 @@ function playInvasion(r,id){
   case'spawn':log('➜ <b>'+cap(e.name||'The raiders')+'</b> ('+ids(e.heroes).length+') come down the stairs','sys');break;
   case'breach':{breached=true;const lead=raid.units.find(h=>h.side==='h'&&h.alive&&actorOf(h.id));const la=lead&&actorOf(lead.id);
    if(la&&!F){la.face(ex0,ez0);la.kick();say(la,'BREACH!',1400,'bad')}
-   R3.setDoor(true);for(const k of[-.7,-.25,.25,.7])puff('dust',ex0-sdx*.25-sdz*k,.3,ez0-sdz*.25+sdx*k,1.4);puff('hit',ex0,.55,ez0,1.8);
+   R3.setDoor(true);if(!F){R3.shake(.22);UI.buzz('big')}for(const k of[-.7,-.25,.25,.7])puff('dust',ex0-sdx*.25-sdz*k,.3,ez0-sdz*.25+sdx*k,1.4);puff('hit',ex0,.55,ez0,1.8);
    log('💥 The raiders <b>kick in the door</b>','sys');break}
   case'swing':{if(!a||F)break;const tg=actorOf(e.target),hero=u&&u.side==='h',ms=((e.impactIn!=null?e.impactIn:e.dur||.6)*1000)+420;
    if(tg){a.attack(tg);markTarget(a,tg,hero,ms);attackLine(a,tg,hero,ms)}else{if(e.x!=null)a.face(e.x,e.z);a.attack(null)}break}
@@ -639,19 +661,19 @@ function playInvasion(r,id){
    puff('dust',o.group.position.x+(Math.random()-.5)*.3,.3,o.group.position.z+(Math.random()-.5)*.3,1.2);
    if(every('lair'+e.lair,2.5))log('🔨 '+ids(e.who).map(i=>NM(byId(i))).join(', ')+' smash the <b class=m>'+o.name+'</b> <span class=d>−'+Math.round(e.dmg)+'</span> ('+Math.max(0,Math.round(e.hp))+'/'+(o.l.max||'?')+')','hh');break}
   case'lairDestroyed':{const o=LV.get(e.lair);if(!o)break;o.alive=false;setBar(o,0,'💥');
-   log('💥 <b class=m>'+o.name+'</b> collapses! It will spawn no more minions.','sys');
+   log('💥 <b class=m>'+o.name+'</b> collapses! It will spawn no more minions.','sys');if(!F){R3.shake(.25);UI.buzz('big');R3.hurt()}
    const pr=R3.propAt(o.rect.x,o.rect.y),fin=u=>{if(pr){pr.scale.y=1-.82*u;pr.position.y=.07-.05*u;pr.rotation.z=.18*u}};
    if(F){fin(1);o.gone=true;break}
    tween(1400,fin);for(let i=0;i<5;i++)tween(i*260+1,k=>{if(k>=1)puff(i%2?'fire':'dust',o.group.position.x+(Math.random()-.5)*.6,.3,o.group.position.z+(Math.random()-.5)*.6,1.6)});
    tween(2200,k=>{if(k>=1)o.gone=true});break}
   case'heal':{const ta=actorOf(e.target);if(!ta)break;num(ta,'+'+Math.round(e.amount),'#7dff9a');const p=ta.group.position;puff('magic',p.x,.3,p.z,.7);break}
-  case'die':{const v=V.get(e.who);if(v&&v.a&&v.a.alive){v.a.die();setBar(v.a,0);v.a.setCarry(0)}
+  case'die':{const v=V.get(e.who);if(v&&v.a&&v.a.alive){if(!F&&u&&u.side==='h'){const p=v.a.group.position;R3.shake(.08);UI.buzz('hit');if(u.carry>0||v.carry>0)Look.VFX.coins(p.x,.35,p.z,16);R3.addActor(Look.ring(p.x,.1,p.z,.55,'#9ad0ff',.5))}v.a.die();setBar(v.a,0);v.a.setCarry(0)}
    if(u&&u.side==='h')log('☠ '+NM(u)+' <span class=d>falls</span>'+(e.why==='trap'?' to a trap':e.why==='poison'?' to poison':''),'sys');
    else if(u)log('☠ '+NM(u)+' is slain','sys');poisoned.delete(e.who);hud(true);break}
   case'poison':{num(a,'🧪-'+Math.round(e.dmg),'#9aff5a');if(!e.left)poisoned.delete(e.who);break}
   case'revive':{if(a){const p=a.group.position;puff('magic',p.x,.3,p.z,1.6)}say(a,'Not yet!',1800,'bad');log('📿 '+NM(u)+' <b>gets back up</b>','mm');break}
-  case'respawn':{const p=u?{x:u.x,z:u.z}:null;if(p)puff('magic',p.x,.3,p.z,1.4);log('✨ '+NM(u)+' respawns at its lair','mm');break}
-  case'rise':{const h=byId(e.hero),p=e.x!=null?{x:e.x,z:e.z}:u?{x:u.x,z:u.z}:null;if(p)puff('magic',p.x,.3,p.z,1.5);
+  case'respawn':{const p=u?{x:u.x,z:u.z}:null;if(p)puff('magic',p.x,.3,p.z,1.4);if(u)risen.add(u.id);log('✨ '+NM(u)+' respawns at its lair','mm');break}
+  case'rise':{const h=byId(e.hero),p=e.x!=null?{x:e.x,z:e.z}:u?{x:u.x,z:u.z}:null;if(p)puff('magic',p.x,.3,p.z,1.5);if(u)risen.add(u.id);
    log('💀 The Bone Chalice raises '+(h?NM(h):'a hero')+' as your skeleton','mm');break}
   case'squadWiped':log('💀 <b>'+cap(((I.parties||[])[e.party]||{}).name||'The party')+'</b> is wiped out','sys');break;
   case'loot':{if(!a)break;if(!F&&a.alive){const q=pileOf(e.room);if(q&&u&&u.anim!=='walk')a.face(q.x,q.z)}
@@ -696,7 +718,7 @@ function playInvasion(r,id){
    if(e.from){log('🏃 '+NM(u)+' bolts alone with <span class=d>'+Math.round(e.carried||0)+'g</span> ('+(e.reason==='loaded'?'bags full':'badly hurt')+')','dec');say(a,'I\'m out of here!',2600,'warn')}
    else{log('😨 <b>'+cap(((I.parties||[])[e.party]||{}).name||'The party')+'</b>: morale breaks at '+Math.round((e.hp||0)*100)+'% HP — retreating with '+Math.round(e.carried||0)+'g','dec');say(a,'Run!',2600,'warn')}break}
   case'escape':{if(e.prisoner||(u&&u.side==='x')){if(a){const p=a.group.position;puff('magic',p.x,1.3,p.z,1.2)}break}out[e.who]=e.loot||0;log('🏁 '+NM(u)+' <span class=yes>escapes</span> with <span class=d>'+(e.loot||0)+'g</span>','hh');
-   if(a){const p=a.group.position;puff('magic',p.x,1.3,p.z,1.6);puff('hit',p.x,1.4,p.z,1.4);}hud(true);break}
+   if(a){const p=a.group.position;puff('magic',p.x,1.3,p.z,1.6);puff('hit',p.x,1.4,p.z,1.4);}if(!F&&e.loot>0){R3.hurt();UI.buzz('no')}hud(true);break}
   case'leave':if(a){const p=a.group.position;puff('magic',p.x,1.2,p.z,1.2)}break;
   case'timeout':out[e.who]=e.loot||0;log('⌛ '+(u?NM(u):'A hero')+' is still inside at the time limit with '+(e.loot||0)+'g','sys');break;
   case'think':if(a&&!F&&a.alive)a.interact('think',(e.dur||1)*1000);break;
@@ -739,7 +761,7 @@ function playInvasion(r,id){
     perk_vampire_lord:()=>'🧛 '+NM(u)+' <b>recoils</b> from '+NM(tg)}[c];
    if(L&&every('pk'+c+(c==='perk_collapsing_ceiling'?e.state:e.who||''),3))log(L(),'mm');
    const say1={perk_first_bite:'BOO!',perk_turncoat:'I fight for the dungeon now!',perk_vampire_lord:'Begone, holy one!',perk_belly_flop:'Timber!'}[c];if(say1&&a&&every('pks'+c+e.who,4))say(a,say1,1600,'bad');break}
-  case'end':log(S.win||(raid.summary||{}).win?'🛡 <b>The invasion is repelled</b>':'💰 <b>The raiders got away</b>','sys');break;
+  case'end':if(!F){const won=S.win;for(const v of V.values())if(v.a&&v.a.alive&&v.a.interact&&(v.u.side==='m')===!!won)v.a.interact('cheer',1500);UI.banner(won?'Victory!':'The vault is plundered','',won?'':'bad',1600)}log(S.win||(raid.summary||{}).win?'🛡 <b>The invasion is repelled</b>':'💰 <b>The raiders got away</b>','sys');break;
   }};
  const handle=list=>{for(const e of list||[])try{on(e)}catch(err){console.error(err,e)}};
  // ---------- the clock: frame() calls fx.tick(real dt) ----------
@@ -753,7 +775,7 @@ function playInvasion(r,id){
    if(fast()&&!raid.done){F=true;let n=0;while(!raid.done&&n++<200000)raid.step();simT=raid.t;fx.vt+=1e6;handle(raid.drain());sync();for(const t of fx.tweens.splice(0))try{t.fn(1)}catch(e){}}
    else if(!raid.done){const g=dt*inv.speed;simT+=g;fx.vt+=g*1000;raid.advance(g);simT=Math.min(simT,raid.t+DT);if(raid.done)simT=raid.t;handle(raid.drain());sync()}
    else{fx.vt+=dt*(fast()?1:inv.speed)*1000;sync()}
-   if(raid.done){if(!endAt){endAt=performance.now()+(fast()?300:1400);finish();hud(true)}
+   if(raid.done){if(!endAt){endAt=performance.now()+(fast()?300:1700);finish();hud(true)}
     if(performance.now()>=endAt){fx.tick=null;res()}}};
  })}
 function tokens(){
@@ -786,19 +808,19 @@ function afterChange(){tileInfo=false;refresh()}
 function lostRelic(){const l=G.an.relics.filter(r=>!r.active),s=G.relicSite;return(s&&l.find(r=>r.cell===s.y*G.N+s.x))||l[0]||null}
 function beacon(){const r=lostRelic();R3.setBeacon(r&&!G.result&&!invading?{x:r.cell%G.N,y:(r.cell/G.N)|0}:null)}
 function resetUI(){fxEnd();closeInventory();openedLocks.clear();selPerk=null;selRoomCell=-1;selPlan=null;invading=false;heroTok=null;hover=null;invId++;actSig='';minionActs=[];heroActs=[];closeRoom();ovHide()}
-function startRun(seed){resetUI();R3.resetView();runSeed=seed||runSeed;newRun(runSeed);R3.newBoard();refresh();showRoundStart()}
-function newRunNow(){startRun(randomSeed())}
+function startRun(seed){resetUI();R3.resetView();runSeed=seed||runSeed;newRun(runSeed);Look.theme.cur=Look.themeOf(1);R3.newBoard();R3.intro();refresh();showRoundStart()}
+function newRunNow(){UI.dropRun();startRun(randomSeed())}
 function randomSeed(){return 1+Math.floor(Math.random()*1e6)} // every run shuffles differently (?seed=N replays one)
 /* advance after a won raid: core.nextRound() carries the dungeon into a bigger grid (every old coordinate shifts by run.offset); the 3D board grows to match */
 function doNextRound(){
  if(invading)return;const oldN=G.N;if(!nextRound())return;
  resetUI();const off=G.run.offset;
  if(G.N!==oldN)R3.growBoard(oldN,off.dx,off.dy);else{R3.newBoard();R3.resetView()}
- refresh();showShop()}
+ refresh();UI.save(false);showShop()}
 function mainAction(){if(invading)return;if(shopPending()){showShop();return}if(G.result){if(G.result.win)doNextRound();else newRunNow()}else sendInvaders()}
-function undo(){if(invading)return;if(undoMove()){selPlan=null;selPerk=null;$('#overlay').classList.remove('show');afterChange()}}
+function undo(){if(invading)return;if(G.result){UI.buzz('no');return}if(undoMove()){selPlan=null;selPerk=null;ovHide();afterChange()}}
 let quiet=new Set(); // cells just built on: no ghost there until the pointer has left them
-function doPlace(c){if(!c)return;const a=anchor(c),cells=previewCur(a.x,a.y).cells;if(!placeCur(a.x,a.y))return;quiet=new Set(cells.map(q=>q.y*G.N+q.x));hover=null;afterChange()}
+function doPlace(c){if(!c)return;const a=anchor(c),cells=previewCur(a.x,a.y).cells;if(!placeCur(a.x,a.y))return;quiet=new Set(cells.map(q=>q.y*G.N+q.x));hover=null;UI.buzz('place');afterChange()}
 function doRotate(){if(invading||selPlan!==null||selPerk!==null)return;rotateCur();refreshCursor();updateUI();R3.setCard('cur',G.cur);roomInfo()}
 function doDiscard(){if(invading||selPlan!==null||selPerk!==null)return;if(discardCur())afterChange()}
 
@@ -886,7 +908,8 @@ stage.addEventListener('wheel',e=>{e.preventDefault();manual();
 addEventListener('keydown',e=>{
  if(e.target.tagName==='SELECT')return;const k=e.key.toLowerCase();
  if(!$('#inv').hidden){if(k==='escape')closeInventory();return}
- if($('#overlay').classList.contains('show')&&$('#overlay').classList.contains('full'))return; // the shop wants an answer first
+ if(!$('#title').hidden)return;if(!$('#help').hidden||!$('#set').hidden){if(k==='escape'){$('#help').hidden=$('#set').hidden=true;modal()}return}
+ if($('#overlay').classList.contains('show'))return; // a dialog wants an answer first
  if(k==='r')doRotate();else if(k==='q')R3.turn(-1);else if(k==='e')R3.turn(1);
  else if(k==='x')doDiscard();else if(k==='escape'){if(invading){setSpeed(99);return}if(selRoomCell>=0){closeRoom();return}selPlan=null;selPerk=null;refreshCursor();updateUI()}else if(k==='z')undo();else if(k==='h')toggleRoute();
 });
@@ -901,27 +924,41 @@ addEventListener('pointerdown',e=>{if(!e.target.closest('#drawer'))setDrawer(fal
 addEventListener('keydown',e=>{if(e.key==='Escape'){setDrawer(false);$('#foes').hidden=true}});
 $('#binfo').onclick=()=>{tileInfo=!tileInfo;updateUI()};
 $('#tiledesc').onclick=e=>{noteOff=e.currentTarget.dataset.note;tileInfo=false;updateUI()};
-$('#mhelp').onclick=()=>{$('#menu').hidden=true;$('#help').hidden=false};$('#bhelpx').onclick=()=>{$('#help').hidden=true};
+const openHelp=()=>{$('#menu').hidden=true;$('#help').hidden=false;modal()},openSet=()=>{$('#menu').hidden=true;$('#setc').innerHTML=UI.settingsHTML();$('#set').hidden=false;modal()};
+$('#mhelp').onclick=openHelp;$('#mset').onclick=openSet;$('#bhelpx').onclick=()=>{$('#help').hidden=true;modal()};$('#bsetx').onclick=()=>{$('#set').hidden=true;modal()};
+$('#setc').onclick=e=>{if(UI.onSetting(e))$('#setc').innerHTML=UI.settingsHTML()};
+for(const id of['inv','help','set'])$('#'+id).addEventListener('click',e=>{if(e.target.id===id){e.target.hidden=true;modal()}}); // tap beside a panel to close it
+$('#mtitle').onclick=()=>{$('#menu').hidden=true;UI.save();setTimeout(showTitle,280)};
 /* the board takes whatever height the bottom panel leaves it */
-new ResizeObserver(()=>document.documentElement.style.setProperty('--sheet',(invading?0:$('#side').offsetHeight)+'px')).observe($('#side'));
+const WIDE=matchMedia('(min-aspect-ratio:1/1) and (min-width:560px)');
+const sheetH=()=>document.documentElement.style.setProperty('--sheet',(invading||WIDE.matches?0:$('#side').offsetHeight)+'px');new ResizeObserver(sheetH).observe($('#side'));WIDE.addEventListener('change',()=>{sheetH();setTimeout(()=>R3.resize(),60)});
 $('#bsend2').onclick=mainAction;
 $('#binv').onclick=toggleInventory;$('#bperkx').onclick=cancelPerk;
 $('#inv').addEventListener('click',e=>{const t=e.target.closest('[data-take]');if(t){if(removePerk(+t.dataset.take))afterChange();return}const u=e.target.closest('[data-use]');if(u)pickPerk(+u.dataset.use)});
 /* hamburger menu: New run asks once more before throwing the current run away */
-{const menu=$('#menu'),mn=$('#mnew'),label=mn.textContent;let armed=false;
+{const menu=$('#menu'),mn=$('#mnew').querySelector('span'),label=mn.textContent;let armed=false;
  const close=()=>{menu.hidden=true;armed=false;mn.textContent=label};
  $('#bmenu').onclick=()=>{if(menu.hidden)menu.hidden=false;else close()};
- mn.onclick=()=>{if(!armed){armed=true;mn.textContent='Abandon this run?';return}close();newRunNow()};
+ $('#mnew').onclick=()=>{if(!armed){armed=true;mn.textContent='Abandon this run?';return}close();newRunNow()};
  addEventListener('pointerdown',e=>{if(!menu.hidden&&!e.target.closest('#menuw'))close()},true)}
-addEventListener('resize',()=>R3.resize());
+addEventListener('resize',()=>{R3.resize();updateHud()});
 
 R3.init($('#gl'),stage,{cur:$('#cardCur'),next:$('#cardNext')});
-startRun();
+R3.init($('#gl'),stage,{cur:$('#cardCur'),next:$('#cardNext')});
+if(SEED){UI.noSave();startRun(SEED)}
+else{let sv=UI.loadRun();
+ try{if(sv)board(sv)}catch(e){console.error(e);sv=null;UI.dropRun()} // a save that no longer fits this version is dropped, never a dead end
+ if(!sv){newRun(runSeed);R3.newBoard();UI.hold(()=>refresh())}
+ showTitle()}
 let last=performance.now();
-function placeBadges(){const o=$('#tileov'),k=$('#cardCur').getBoundingClientRect();o.style.transform='translate('+k.left+'px,'+k.top+'px)';o.style.width=k.width+'px';o.style.height=k.height+'px';o.style.visibility=k.width<2?'hidden':'';
+function placeBadges(){const o=$('#tileov'),k=$('#cardCur').getBoundingClientRect();o.style.transform='translate('+k.left+'px,'+k.top+'px)';o.style.width=k.width+'px';o.style.height=k.height+'px';o.style.visibility=k.width<2||document.body.classList.contains('title')?'hidden':'';
+ {const n=$('#nextov'),q=$('#cardNext').getBoundingClientRect();n.style.transform='translate('+q.left+'px,'+q.top+'px)';n.style.width=q.width+'px';n.style.height=q.height+'px';n.style.visibility=q.width<2?'hidden':''}
  for(const[b,c]of[['#bdgCur','#cardCur'],['#bdgNext','#cardNext']]){const el=$(b);if(!el||el.style.display==='none')continue;const r=$(c).getBoundingClientRect();
   if(r.width<2||r.bottom<0||r.top>innerHeight){el.style.visibility='hidden';continue}el.style.visibility='';el.style.transform='translate('+Math.round(r.right-el.offsetWidth-5)+'px,'+Math.round(r.bottom-el.offsetHeight-4)+'px)'}}
-function frame(ms){placeBadges();wander(ms);const dt=Math.min(.05,(ms-last)/1000);last=ms;
+let faults=0;
+function frame(ms){requestAnimationFrame(frame);const real=(ms-last)/1000,dt=Math.min(.05,real);last=ms;if(document.hidden)return;
+ placeBadges();wander(ms);if(document.body.classList.contains('title')&&!Look.reduced()){const a=dt*.07;titleTurn+=a;R3.rotateBy(a)}
  if(fx.tick)try{fx.tick(dt)}catch(err){console.error(err)} // the live raid: advance the engine, then draw its state (same capped frame time as the actors)
- try{R3.update(dt,ms/1000);R3.draw()}catch(err){console.error(err)}requestAnimationFrame(frame)}
+ try{R3.update(dt,ms/1000);R3.draw()}catch(err){if(faults++<20)console.error(err)}
+ Look.govern(real,()=>R3.applyQuality())}
 requestAnimationFrame(frame);
