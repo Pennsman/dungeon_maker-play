@@ -38,6 +38,13 @@ const ICON={
  archer:`<path ${S} stroke-width="2.300" d="M7 3c9.500.6 13.400 4.500 14 14M7 3l14 14" /><path ${S} stroke-width="2" d="M4 20L15.500 8.500"/><path d="M18.800 5.200l-1 5-4-4zM2.500 17l4.500 4.500-4 .5z"/>`,
  healer:`<path d="M9.200 2.500h5.600v6.700h6.700v5.600h-6.700v6.700H9.200v-6.700H2.500V9.200h6.700z"/>`,
  hand:`<path d="M9 11V4.500a1.700 1.700 0 0 1 3.400 0V10l5 1.200c1.700.4 2.600 1.600 2.300 3.300l-.8 4.500c-.3 1.500-1.300 2.500-2.900 2.500h-4.200c-1 0-1.800-.4-2.400-1.200l-4.700-6c-1.200-1.600.7-3.200 2.100-2z"/>`,
+ 't-beasts':`<ellipse cx="6" cy="10" rx="2.200" ry="3"/><ellipse cx="10" cy="5.800" rx="2.200" ry="3.100"/><ellipse cx="14.500" cy="5.800" rx="2.200" ry="3.100"/><ellipse cx="18.300" cy="10" rx="2.200" ry="3"/><path d="M12.200 11c3 0 6 3.600 6 6.400 0 2-1.500 3-3.200 2.700-1-.2-1.800-.5-2.800-.5s-1.800.3-2.800.5c-1.700.3-3.200-.7-3.200-2.700 0-2.800 3-6.400 6-6.400z"/>`,
+ 't-undead':`<path fill-rule="evenodd" d="M12 2.500c5 0 8.700 3.400 8.700 8 0 2.700-1.200 4.800-3.200 6.100V20a1.500 1.500 0 0 1-1.500 1.500H8A1.500 1.500 0 0 1 6.500 20v-3.400c-2-1.300-3.200-3.400-3.200-6.100 0-4.600 3.700-8 8.700-8zM8.500 9a2.200 2.200 0 1 0 0 4.400 2.200 2.200 0 0 0 0-4.400zm7 0a2.200 2.200 0 1 0 0 4.400 2.200 2.200 0 0 0 0-4.400zM12 14l-1.300 2.500h2.600z"/>`,
+ 't-horde':`<path d="M5 2.200a1 1 0 0 1 2 0v19.300a1 1 0 0 1-2 0z"/><path fill-rule="evenodd" d="M7.500 3.500L21 4.700l-3.300 4.200 3.300 4.300-13.500 1.300zm4.300 3.300a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600zm3.400.2a1.300 1.300 0 1 0 0 2.500 1.300 1.300 0 0 0 0-2.500z"/>`,
+ 't-dragons':`<path fill-rule="evenodd" d="M2.500 3c3.500.3 6.300 1.500 8.300 3.800L14 5.500l.5 2.700c3.400 1.200 5.800 3.300 7.300 6.400l-2.300 2.700-4.800-.5-1.700 1.500 3 3.200H6c-1.200-5.500.5-8.700 3-11C6.800 8.500 4.500 6.300 2.500 3zm12.800 8l-1 1.900 3 .4z"/>`,
+ 't-arcana':`<path fill-rule="evenodd" d="M12 1.800l2.700 7.500 7.500 2.700-7.500 2.700L12 22.200l-2.700-7.500L1.800 12l7.500-2.700zm0 7.400a2.800 2.800 0 1 0 0 5.600 2.800 2.800 0 0 0 0-5.600z"/>`,
+ 't-swarm':`<ellipse cx="12" cy="14.500" rx="4.300" ry="6"/><circle cx="12" cy="6" r="2.900"/><path ${S} stroke-width="1.900" d="M8 12L3.500 9.500M8 15H2.700M8.500 18l-4 3M16 12l4.500-2.500M16 15h5.300M15.500 18l4 3M10.300 4L8 1.800M13.700 4L16 1.800"/>`,
+ 't-murk':`<path fill-rule="evenodd" d="M12 1.800c1 4.200 7 7.700 7 13a7 7 0 0 1-14 0c0-5.300 6-8.800 7-13zM9 13.500c-1.300 2.700.3 5.200 3 5.300-1.700-1.200-2.500-3-3-5.300z"/>`,
  trophy:`<path d="M7 3h10v2h4v3c0 2.800-1.700 4.500-4.400 4.800A5 5 0 0 1 13.200 15v2.500H16a1 1 0 0 1 1 1V21H7v-2.500a1 1 0 0 1 1-1h2.800V15a5 5 0 0 1-3.400-2.200C4.700 12.500 3 10.800 3 8V5h4zm0 4H5v1c0 1.400.7 2.300 2 2.600zm10 0v3.600c1.300-.3 2-1.200 2-2.600V7z"/>`};
 {const d=document.createElement('div');d.style.cssText='position:absolute;width:0;height:0;overflow:hidden';d.setAttribute('aria-hidden','true');
  d.innerHTML='<svg xmlns="http://www.w3.org/2000/svg">'+Object.keys(ICON).map(k=>`<symbol id="i-${k}" viewBox="0 0 24 24"><g fill="currentColor">${ICON[k]}</g></symbol>`).join('')+'</svg>';document.body.prepend(d)}
@@ -59,7 +66,7 @@ function shootPlan(p){
  else{const d=planDims(p);o={w:Math.max(d.w,d.h),h:Math.min(d.w,d.h),walls:[0,3]}}
  o.plan=prop;o.actors=[];o.zoom=1.25;
  if(p.type==='lair'){const n=Math.min(2,lairSpec(p).n);for(let i=0;i<n;i++){const a=Actors.create(p.k),d=DRESS[p.id];if(d){a.tint(d[0],d[1]);a.group.scale.multiplyScalar(d[2])}
-   const big=a.height>.7,x=n>1?(i?1:-1)*o.w*.2:o.w*.12;if(!big)a.group.scale.multiplyScalar(1.35);a.place(x,o.h/2-(big?.35:.24),.4);o.actors.push(a)}}
+   const big=a.height>.7,x=n>1?(i?1:-1)*o.w*.2:o.w*.12;if(!big)a.group.scale.multiplyScalar(1.35);if(p.k==='drip'){a.awake=false;a.place(x,0,.4,.6)}else a.place(x,o.h/2-(big?.35:.24),.4);o.actors.push(a)}}
  return shoot(o,300,210)}
 const shootHero=c=>shoot({w:1,h:1,walls:[],actors:[Actors.createHero(c).place(0,0,.25)],zoom:3.1,el:.2,az:0,floor:false},160,160);
 function shoot(o,w,h){try{return R3.snapshot(o,w,h)}finally{for(const a of o.actors||[])a.dispose()}}

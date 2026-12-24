@@ -58,17 +58,24 @@ const WALL_V=`if(aH>12.5){if(uH[int(aH-12.5)]>.5)transformed=vec3(0.,-50.,0.);}
 else if(aH>8.5){float hh=uH[int(aH-8.5)];if(hh<.2)transformed=vec3(0.,-50.,0.);else transformed.y=min(transformed.y,hh+.12);}
 else if(aH>4.5)transformed.y+=uH[int(aH-4.5)];else if(aH>.5)transformed.y=min(transformed.y,uH[int(aH-.5)]);`;
 const RIM0={value:new T.Color(0,0,0)};
+/* darkness: a light level per patch of floor (4 x 4 per cell, one cell of margin), read by every board material. A Blind Hunter drinks the light of its room (render3d.js setDark).
+   uDk = [cells across incl. the margin, 1 while some room is dark] */
+const DK={map:{value:null},k:{value:new T.Vector2(1,0)}},DK_V='varying vec2 vDk;\n',DK_F='varying vec2 vDk;uniform sampler2D uDkM;uniform vec2 uDk;float dkAt(){return uDk.y>0.?texture2D(uDkM,(vDk+1.)/uDk.x).r:0.;}\n';
+{const t=new T.DataTexture(new Uint8Array(16),4,4,T.LuminanceFormat);t.needsUpdate=true;DK.map.value=t}
+const dkU=u=>Object.assign(u,{uDkM:DK.map,uDk:DK.k});
 function patchUber(m,o){o=o||{};
  m.onBeforeCompile=s=>{
-  s.uniforms.uRim=o.rim||RIM0;if(o.wall)s.uniforms.uH=H;
-  s.vertexShader='attribute vec2 aM;varying vec2 vM;\n'+(o.wall?'attribute float aH;uniform float uH[4];\n':'')+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvM=aM;'+(o.wall?WALL_V:''));
-  s.fragmentShader='varying vec2 vM;uniform vec3 uRim;\n'+s.fragmentShader
+  dkU(s.uniforms);s.uniforms.uRim=o.rim||RIM0;if(o.wall)s.uniforms.uH=H;
+  s.vertexShader=DK_V+'attribute vec2 aM;varying vec2 vM;\n'+(o.wall?'attribute float aH;uniform float uH[4];\n':'')+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvM=aM;'+(o.wall?WALL_V:'')).replace('#include <project_vertex>','#include <project_vertex>\nvDk=(modelMatrix*vec4(transformed,1.)).xz;');
+  s.fragmentShader=DK_F+'varying vec2 vM;uniform vec3 uRim;\n'+s.fragmentShader
    .replace('#include <metalnessmap_fragment>','float metalnessFactor=vM.y*.55;')
    .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(roughness,.36,vM.y);')
    .replace('#include <emissivemap_fragment>',`float em=vM.x;totalEmissiveRadiance+=vColor*em;
     totalEmissiveRadiance+=vColor*vM.y*(.12+.5*pow(max(0.,normal.y),2.)); // metal has no environment to reflect: fake a sky glint
     totalEmissiveRadiance+=uRim*pow(1.-max(0.,dot(normalize(vViewPosition),normal)),2.6);
-    diffuseColor.rgb*=1.-.5*min(1.,em);`)};
+    diffuseColor.rgb*=1.-.5*min(1.,em);
+    float dk=dkAt();totalEmissiveRadiance*=1.-dk*.96;`)
+   .replace('#include <tonemapping_fragment>','gl_FragColor.rgb=mix(gl_FragColor.rgb,dot(gl_FragColor.rgb,vec3(.3,.59,.11))*vec3(.62,.6,1.),dk*.65)*(1.-.84*dk);\n#include <tonemapping_fragment>')};
  m.customProgramCacheKey=()=>'uber'+(o.wall?'w':'');return m}
 const uber=(o,p)=>patchUber(new T.MeshStandardMaterial(Object.assign({color:0xffffff,vertexColors:true,roughness:.86,metalness:0,flatShading:true},o||{})),p);
 const UBER=uber(),WALL=uber({roughness:.9},{wall:true}),
@@ -77,20 +84,20 @@ const WALLD=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});
 WALLD.onBeforeCompile=s=>{s.uniforms.uH=H;s.vertexShader='attribute float aH;uniform float uH[4];\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+WALL_V)};
 
 /* flames: every tongue (and ember) of every fire near it lives in one mesh, animated on the GPU. aO = foot of the tongue, aS = seed (negative: an ember) */
-const FLAME=new T.ShaderMaterial({uniforms:{t:time},vertexColors:true,side:T.DoubleSide,vertexShader:`attribute vec3 aO;attribute float aS;uniform float t;varying vec3 vC;
- void main(){vec3 p=position;vC=color;
+const FLAME=new T.ShaderMaterial({uniforms:dkU({t:time}),vertexColors:true,side:T.DoubleSide,vertexShader:DK_V+`attribute vec3 aO;attribute float aS;uniform float t;varying vec3 vC;
+ void main(){vec3 p=position;vC=color;vDk=(modelMatrix*vec4(aO,1.)).xz;
   if(aS>=0.){float f=.86+.24*sin(t*9.+aS)+.11*sin(t*17.3+aS*2.);p.y*=f;p.x+=sin(t*6.+aS*1.7)*.2*p.y;p.z+=cos(t*5.+aS)*.12*p.y;p+=aO;}
   else{float k=-aS,l=fract(t*(.32+.3*fract(k*7.1))+k);p=p*(1.-l*.85)+aO+vec3(sin(t*2.3+k*9.)*.05*l,l*.62,cos(t*1.7+k*5.)*.04*l);}
   gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
- fragmentShader:`varying vec3 vC;void main(){gl_FragColor=vec4(vC,1.);
+ fragmentShader:DK_F+`varying vec3 vC;void main(){float d=dkAt();if(d>.93)discard;gl_FragColor=vec4(vC*(1.-d),1.);
  #include <encodings_fragment>
  }`});
 /* glows: soft additive light, either a billboard (aT.x=0, aT.y = size) or a patch painted on a floor / wall (aT.x=1) */
-const GLOW=new T.ShaderMaterial({uniforms:{t:time,uH:H},vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,vertexShader:`attribute vec3 aT;uniform float t;uniform float uH[4];varying vec3 vC;varying vec2 vU;varying float vF;
- void main(){vU=uv;vF=mod(aT.x,2.);vC=color*(.84+.13*sin(t*7.+aT.z)+.05*sin(t*19.+aT.z*2.));if(aT.x>1.5)vC*=smoothstep(.2,.9,uH[int(aT.x*.5-.75)]);vec4 q=modelViewMatrix*vec4(position,1.);
+const GLOW=new T.ShaderMaterial({uniforms:dkU({t:time,uH:H}),vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,vertexShader:DK_V+`attribute vec3 aT;uniform float t;uniform float uH[4];varying vec3 vC;varying vec2 vU;varying float vF;
+ void main(){vU=uv;vDk=(modelMatrix*vec4(position,1.)).xz;vF=mod(aT.x,2.);vC=color*(.84+.13*sin(t*7.+aT.z)+.05*sin(t*19.+aT.z*2.));if(aT.x>1.5)vC*=smoothstep(.2,.9,uH[int(aT.x*.5-.75)]);vec4 q=modelViewMatrix*vec4(position,1.);
   if(vF<.5)q.xy+=uv*aT.y*.5*length(modelMatrix[1].xyz);
   gl_Position=projectionMatrix*q;if(vF>.5)gl_Position.z-=.0006*gl_Position.w;}`,
- fragmentShader:`varying vec3 vC;varying vec2 vU;varying float vF;void main(){float d=max(0.,1.-length(vU));float a=vF<.5?d*d*d+.12*d*d:d*d;gl_FragColor=vec4(vC*a,1.);}`});
+ fragmentShader:DK_F+`varying vec3 vC;varying vec2 vU;varying float vF;void main(){float d=max(0.,1.-length(vU));float a=vF<.5?d*d*d+.12*d*d:d*d;gl_FragColor=vec4(vC*a*(1.-dkAt()),1.);}`});
 const QUAD=[[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]];
 function geo(attrs){const g=new T.BufferGeometry();for(const k in attrs)g.setAttribute(k,new T.BufferAttribute(attrs[k][0]instanceof Float32Array?attrs[k][0]:new Float32Array(attrs[k][0]),attrs[k][1]));g.userData.own=true;return g}
 /* a glow (op = strength 0-1). vertical=undefined: billboard; false: patch on the floor; true: patch on a wall facing +z */
@@ -153,11 +160,11 @@ const Parts=(function(){
  const MAX=1000,pos=new Float32Array(MAX*3),colr=new Float32Array(MAX*4),siz=new Float32Array(MAX*2),L=[];
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3).setUsage(T.DynamicDrawUsage));g.setAttribute('aC',new T.BufferAttribute(colr,4).setUsage(T.DynamicDrawUsage));g.setAttribute('aS',new T.BufferAttribute(siz,2).setUsage(T.DynamicDrawUsage));g.setDrawRange(0,0);
  const px={value:800};
- const m=new T.ShaderMaterial({uniforms:{px},transparent:true,depthWrite:false,blending:T.CustomBlending,blendEquation:T.AddEquation,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
-  vertexShader:`attribute vec4 aC;attribute vec2 aS;uniform float px;varying vec4 vC;varying float vK;void main(){vC=aC;vK=aS.y;vec4 q=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*q;gl_PointSize=clamp(aS.x*px/-q.z,1.,220.);}`,
-  fragmentShader:`varying vec4 vC;varying float vK;void main(){vec2 p=gl_PointCoord*2.-1.;float d=length(p),a;
+ const m=new T.ShaderMaterial({uniforms:dkU({px}),transparent:true,depthWrite:false,blending:T.CustomBlending,blendEquation:T.AddEquation,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
+  vertexShader:DK_V+`attribute vec4 aC;attribute vec2 aS;uniform float px;varying vec4 vC;varying float vK;void main(){vC=aC;vK=aS.y;vDk=position.xz;vec4 q=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*q;gl_PointSize=clamp(aS.x*px/-q.z,1.,220.);}`,
+  fragmentShader:DK_F+`varying vec4 vC;varying float vK;void main(){vec2 p=gl_PointCoord*2.-1.;float d=length(p),a;
    if(vK<.5){a=max(0.,1.-d);a=a*a*1.6;}else if(vK<1.5){a=max(0.,1.-abs(p.x)*1.6-abs(p.y)*1.6);a=min(1.,a*3.);}else{a=smoothstep(1.,.25,d)*.75;}
-   if(a<.01)discard;gl_FragColor=vec4(vC.rgb*a,vC.a*a);}`});
+   if(a<.01)discard;gl_FragColor=vec4(vC.rgb*a*(1.-.6*dkAt()),vC.a*a);}`});
  const pts=new T.Points(g,m);pts.frustumCulled=false;pts.renderOrder=6;
  /* o:{x,y,z,vx,vy,vz,life,size,color,grow,g (gravity),drag,solid (0-1),shape 0 glow 1 spark 2 smoke} */
  function emit(o){if(L.length>=Math.min(MAX,Q.parts)){if(o.minor)return;L.shift()}const c=new T.Color(o.color||'#ffffff');L.push({x:o.x,y:o.y,z:o.z,vx:o.vx||0,vy:o.vy||0,vz:o.vz||0,t:0,life:o.life||.6,size:o.size||.05,r:c.r,gg:c.g,b:c.b,grow:o.grow||0,g:o.g||0,drag:o.drag||0,solid:o.solid||0,shape:o.shape||0,delay:o.delay||0})}
@@ -201,5 +208,5 @@ function cellsMesh(cells,N,hex,op,y,style){
    gl_FragColor=vec4(c*f*op,1.);}`});
  const o=new T.Mesh(g,m);o.renderOrder=2;o.frustumCulled=false;return o}
 
-return{T,col,time,Q,TIERS,setMode,govern,store,coarse,reduced,THEMES,themeOf,theme,themed,H,UBER,WALL,GHOST,HELD,HELDW,WALLD,FLAME,GLOW,uber,patchUber,glowMesh,flameMesh,Batch,Parts,VFX,slash,ring,cellsMesh,geo,R};
+return{T,col,time,Q,TIERS,setMode,govern,store,coarse,reduced,THEMES,themeOf,theme,themed,H,UBER,WALL,GHOST,HELD,HELDW,WALLD,FLAME,GLOW,DK,uber,patchUber,glowMesh,flameMesh,Batch,Parts,VFX,slash,ring,cellsMesh,geo,R};
 })();

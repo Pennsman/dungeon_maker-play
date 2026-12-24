@@ -69,9 +69,9 @@ function bestRoom(p,i){
  return best}
 /* '3 skeletons (+1 per 2 extra tiles, max 6) · next in 1 more tile': minions this lair gives in that room (pfit[pi].count), the growth rule, and how close the next one is */
 function packText(p,i,room){
- const nm=MIN[p.k].name.toLowerCase(),open=room?room.open:0,n=room&&room.pfit[i]?room.pfit[i].count||minionCount(p,open||undefined):minionCount(p);
+ const open=room?room.open:0,n=room&&room.pfit[i]?room.pfit[i].count||minionCount(p,open||undefined):minionCount(p);
  let more=0;if(open)for(let t=1;t<=30;t++)if(minionCount(p,open+t)>n){more=t;break}
- return`${n} ${nm}${n>1?'s':''} (${growthText(p)})`+(open&&more?` · next in ${more} more tile${more>1?'s':''}`:open&&n>=growthRule(p).max?' · full':'')}
+ return`${n} ${minName(p.k,n).toLowerCase()} (${growthText(p)})`+(open&&more?` · next in ${more} more tile${more>1?'s':''}`:open&&n>=growthRule(p).max?' · full':'')}
 function planRows(p,i){
  const d=planDims(p),best=bestRoom(p,i);
  const rows=[{ok:!!(best&&best.pfit[i].rect),sp:1,ic:ic('grid'),txt:sizeText(p),cur:best?(p.site?'none yet':best.cells.length+(best.cells.length===1?' tile':' tiles')):'no room'}];
@@ -81,18 +81,22 @@ function planRows(p,i){
 function planCard(p,i){
  const tg=planTargets(i).length,R=RAR[p.rarity||'common'];
  const req=planRows(p,i).map(q=>`<span class="${q.ok?'ok':''}" title="${q.txt}">${q.ic}${q.sp?q.txt.replace(/ space| \(.*\)/g,''):q.cur}</span>`).join('');
- return`<li role=button tabindex=0 style="--rar:${R.col}" class="plan ${tg?'ready':''} ${selPlan===i?'sel':''}" data-pi="${i}" title="${p.desc||''}">${UI.planArt(p,'',`<span class=emo>${planIcon(p)}</span>`)}<b>${planName(p)}</b><div class=rqs>${req}</div></li>`}
+ return`<li role=button tabindex=0 style="--rar:${R.col}" class="plan ${tg?'ready':''} ${selPlan===i?'sel':''}" data-pi="${i}" title="${p.desc||''}">${UI.planArt(p,'',`<span class=emo>${planIcon(p)}</span>`+(themeOf(p)?`<span class=thb style="--th:${themeOf(p).col}" title="${themeOf(p).n}">${ic('t-'+themeOf(p).id)}</span>`:''))}<b>${planName(p)}</b><div class=rqs>${req}</div></li>`}
 /* what the held tile adds to a room, shown down the left of its preview */
 function tileStats(cur){
  const t={c:0,w:0,b:0,a:0},add=o=>{if(o)for(const k of SKEYS)t[k]+=o[k]||0};
  for(const c of cur?cur.comp?cur.comp.cells:[cur.tile]:[]){c.s.forEach(k=>{if(k)add(DECOR[k])});c.e.forEach(f=>{if(f&&FEAT[f])add(FEAT[f])})}
  return SKEYS.filter(k=>t[k]).map(k=>`<span title="${SN[k]}">${SI[k]}${t[k]}</span>`).join('')}
 /* the drawer behind the tab above the offer: everything about each plan */
+/* the enemy type of a lair: drawn icon and name; the ability in one line */
+const themeOf=p=>p.type==='lair'?Enemies.kindInfo(p.k).theme:null;
+const themeTag=p=>{const t=themeOf(p);return t?`<span class=theme style="--th:${t.col}">${ic('t-'+t.id)}${t.n}</span>`:''};
+const abilityOf=p=>p.type==='lair'?Enemies.kindInfo(p.k).about:'';
 function planDetail(p,i){
  const R=RAR[p.rarity||'common'],best=bestRoom(p,i),sp=p.type==='lair'&&lairSpec(p);
- const eff=sp?`${sp.hp} HP · ${sp.atk} attack each<br><span class=pack>${packText(p,i,best)}</span>`:p.desc;
+ const eff=sp?`${sp.hp} HP · ${sp.atk} attack each<br><span class=pack>${packText(p,i,best)}</span>${abilityOf(p)?`<br>${abilityOf(p)}`:''}`:p.desc;
  const req=planRows(p,i).map(q=>`<small class="rq ${q.ok?'ok':'no'}">${ic(q.ok?'check':'close')}<span>${q.ic} ${q.txt}</span><em>${q.sp&&q.ok?'':q.cur}</em></small>`).join('');
- return`<div class=pdet style="--rar:${R.col}">${UI.planArt(p)}<div><b>${planName(p)}</b> <small style="color:${R.col}">${{lair:'Lair',buff:'Buff',trap:'Trap',prison:'Prison',relic:'Relic'}[p.type]}${p.rarity&&p.rarity!=='common'?' · '+R.n:''}</small><p>${eff}</p>${req}</div></div>`}
+ return`<div class=pdet style="--rar:${R.col}">${UI.planArt(p)}<div><b>${planName(p)}</b> <small style="color:${R.col}">${{lair:'Lair',buff:'Buff',trap:'Trap',prison:'Prison',relic:'Relic'}[p.type]}${p.rarity&&p.rarity!=='common'?' · '+R.n:''}</small> ${themeTag(p)}<p>${eff}</p>${req}</div></div>`}
 function foesHTML(w){
  const r=raidInfo(w);
  return w.parties.map(p=>`<h4>${cap(p.name)}${p.split?' <small>(splits up to loot alone)</small>':''}</h4>`+(p.hs||p.heroes.map(c=>({cls:c}))).map(h=>{const C=HERO_CLASS[h.cls]||{name:h.cls};
@@ -213,18 +217,18 @@ function buildPop(){
  let h='',body='',det='';
  built.forEach((pl,n)=>{
   const p=G.plans[pl.pi],R=RAR[p.rarity||'common'],sp=p.type==='lair'&&lairSpec(p,r.open);
-  const title=`${UI.planArt(p,'pic',`<span class=emo>${planIcon(p)}</span>`)}<div class=pt><b>${planName(p)}</b><small style="color:${R.col}">${{lair:'Lair',buff:'Buff',trap:'Trap',prison:'Prison',relic:'Relic'}[p.type]}${p.rarity&&p.rarity!=='common'?' · '+R.n:''}</small></div>`;
+  const title=`${UI.planArt(p,'pic',`<span class=emo>${planIcon(p)}</span>`)}<div class=pt><b>${planName(p)}</b><small style="color:${R.col}">${{lair:'Lair',buff:'Buff',trap:'Trap',prison:'Prison',relic:'Relic'}[p.type]}${p.rarity&&p.rarity!=='common'?' · '+R.n:''}</small> ${themeTag(p)}</div>`;
   if(n)body+=`<div class="ph ph2">${title}</div>`;else h=`<div class=ph>${title}${tools}</div>`;
-  body+=sp?`<div class=pm title="Minions living here"><b>${sp.n} ${MIN[p.k].name}${sp.n>1?'s':''}</b><span>${sp.hp} HP · ${sp.atk} atk${sp.n>1?' each':''}</span><span class=pack>${packText(p,pl.pi,r)}</span></div>`:`<div class=pm><span>${p.desc}</span></div>`;
+  body+=sp?`<div class=pm title="Minions living here"><b>${sp.n} ${minName(p.k,sp.n)}</b><span>${sp.hp} HP · ${sp.atk} atk${sp.n>1?' each':''}</span><span class=pack>${packText(p,pl.pi,r)}</span></div>`:`<div class=pm><span>${p.desc}</span></div>`;
   const d=planDims(p),rows=[{ok:true,ic:ic('grid'),txt:p.site==='hall'&&p.perTile/* enemies: Closing Walls has dps, not perTile */?'hallway '+Math.max(pl.rect.w,pl.rect.h)+' tiles long ('+p.perTile*Math.max(pl.rect.w,pl.rect.h)+' damage)':sizeText(p)}];for(const k of SKEYS)if(d.need[k]){const ok=r[k]>=d.need[k];rows.push({ok,ic:SI[k],txt:SN[k]+' '+r[k]+'/'+d.need[k],cur:r[k]+'/'+d.need[k]})}
   body+=`<div class=pr>${rows.map(q=>`<small class="rq ${q.ok?'ok':'no'}">${ic(q.ok?'check':'close')}<span>${q.ic} ${q.txt}</span></small>`).join('')}</div>`;
   body+=cardsOn(pl).map(c=>perkLine(c,'')).join('');
   if(two)body+=take(pl,' '+planName(p));
-  det+=`<p>${two?'<b>'+planName(p)+':</b> ':''}${p.type==='lair'?'Houses '+(sp.n>1?sp.n+' ':'a ')+MIN[p.k].name.toLowerCase()+(sp.n>1?'s':'')+' that '+(MIN[p.k].type==='beast'?'never leave this room, unless a hero opens one of its doors and is there':'defend this room and any room joined by a door or secret door.'):p.desc}</p><p class=dim>${p.prop||(MIN[p.k]||{}).prop||''}</p>`});
+  det+=`<p>${two?'<b>'+planName(p)+':</b> ':''}${p.type==='lair'?'Houses '+(sp.n>1?sp.n+' ':'a ')+minName(p.k,sp.n).toLowerCase()+' that '+(MIN[p.k].type==='beast'?'never leave this room, unless a hero opens one of its doors and is there':'defend this room and any room joined by a door or secret door.'):p.desc}${abilityOf(p)?' '+abilityOf(p):''}</p><p class=dim>${p.prop||(MIN[p.k]||{}).prop||''}</p>`});
  if(!built.length){
   h=`<div class=ph><span class=pic>${ic(r.entrance?'swords':'grid')}</span><div class=pt><b>${r.entrance?'Entrance room':'Empty room'}</b><small>${r.cells.length} tiles</small></div>${tools}</div>`;
   body=can.length?canRow('Can host:'):`<div class=pm><span class=dim>No room plan fits here yet.</span></div>`;
-  det=`<p>${Object.keys(MIN).map(k=>{const f=r.fit[k],m=MIN[k];return`<b>${m.name}</b>: `+(f.ok?'<span class=yes>fits</span>':'<span class=no>'+(!f.rect?'needs '+m.w+'×'+m.h+' open space':'needs '+f.lack.map(x=>SN[x]+' ≥'+m.need[x]).join(', '))+'</span>')}).join('<br>')}</p>`}
+  det=`<p>${Object.keys(MIN).filter(k=>G.plans.some((p,i)=>p.k===k&&!planPlaced(i))).map(k=>{const f=r.fit[k],m=MIN[k];return`<b>${m.name}</b>: `+(f.ok?'<span class=yes>fits</span>':'<span class=no>'+(!f.rect?'needs '+m.w+'×'+m.h+' open space':'needs '+f.lack.map(x=>SN[x]+' ≥'+m.need[x]).join(', '))+'</span>')}).join('<br>')}</p>`}
  else if(can.length)body+=canRow('Can also host:'); // a lair still has room for a trap, and the other way round
  body+=doorPerks(rid).map(c=>perkLine(c,' (on a door)')).join('');
  body+=(G.inv||[]).filter(c=>c.on&&c.on.rc!==undefined&&G.an.roomOf[c.on.rc]===rid).map(c=>perkLine(c,' (on this room)')).join(''); // perks: room cards
@@ -308,7 +312,7 @@ function showResult(r){
  const S=r.summary||{},I=r.init||{heroes:[],lairs:[],parties:[]},run=G.run;let why;
  if(r.win)why=S.heroesDead===S.heroesTotal?'Every invader fell inside your dungeon.':`Only ${S.lootStolen}g of ${S.lootTotal}g was carried out.`;
  else why=S.lootTotal<=0?'There was nothing in your dungeon worth guarding.':`The raiders escaped with ${S.lootStolen}g of ${S.lootTotal}g. They needed ${pct0(S.maxLoss)}.`;
- const out={},dead=new Set();for(const e of r.log||r.events||[]){const ty=e.e||e.t;if(ty==='die'&&String(e.who)[0]==='h'){dead.add(e.who);out[e.who]='<span class=no>fell'+(e.why==='trap'?' to a trap':e.why==='poison'?' to poison':'')+'</span>'}else if(ty==='escape'){dead.delete(e.who);out[e.who]='<span class=gold>escaped with '+e.loot+'g</span>'}else if(ty==='timeout')out[e.who]='still inside, '+e.loot+'g'}
+ const out={},dead=new Set();for(const e of r.log||r.events||[]){const ty=e.e||e.t;if(ty==='die'&&String(e.who)[0]==='h'){dead.add(e.who);out[e.who]='<span class=no>fell'+(e.why==='trap'?' to a trap':e.why==='poison'?' to poison':e.why==='stone'?', left behind as a statue':'')+'</span>'}else if(ty==='escape'){dead.delete(e.who);out[e.who]='<span class=gold>escaped with '+e.loot+'g</span>'}else if(ty==='timeout')out[e.who]='still inside, '+e.loot+'g'}
  const faces=`<div class=box><h4>The raiders</h4><div class=faces>${I.heroes.map(h=>`<div class="face ${dead.has(h.id)?'dead':''}">${UI.heroArt(h.k||h.cls||'warrior')}${h.name||h.title}<small>${out[h.id]||'did not get in'}</small></div>`).join('')}</div></div>`;
  const rem=S.lootTotal>0?1-S.lootFrac:1,thr=1-(S.maxLoss||.9);
  const meter=`<div class=lootrem><span>Loot you kept <b>${pct0(rem)}</b></span><div class=lmbar><i class="${rem<=thr?'low':''}" style="width:${rem*100}%"></i><u style="left:${thr*100}%"></u></div></div>`;
@@ -372,10 +376,14 @@ const MINION_DRESS={/* enemies: imp_nest no longer tints goblins, the imp has it
 /* ---- enemies: status event look (float text, colour, burst, feed line: # = unit, $ = seconds) ---- */
 const ST_FX={stun:['💫 stunned','#ffe07a','magic'],slow:['🐌 slowed','#9ad0ff'],web:['🕸 webbed','#e8e8f0','hit','🕸 # is caught in a web ($ s at half speed)'],burn:['🔥 burning','#ff8a3a','fire'],
  knock:['💥 knocked back','#ffb060','dust'],grab:['📦 grabbed','#ffb060','hit','📦 The mimic clamps onto #'],stone:['🗿 stone','#c8c8d8','magic','🗿 # is <b>turned to stone</b> for $ s'],
+ splat:['💧 splat','#8ab8c0','magic','💧 Something <b>drops from the ceiling</b> onto #!'],blind:['🌫 blinded','#c8bca0','dust'],hex:['🪄 hexed','#d08aff','magic'],
  engulf:['🧊 engulfed','#8aff9a','magic','🧊 # is <b>engulfed</b>'],squeeze:['🗜 squeezed','#ff9a6a']};
 Object.assign(ST_FX,{/* perks batch A */trip:['🧵 tripped','#ffe07a','dust','🧵 # trips over a <b>wire</b> ($ s)'],slip:['🛢 slipped','#c8b070','dust'],dazzle:['✨ dazzled','#fff2a0','magic','✨ # stands <b>dazzled</b> by the dragon\'s scales ($ s)']});
+ST_FX.petrify=['🗿 petrified','#d8d4c8','dust','🗿 # is <b>turned to stone</b>: only a healer can bring them back'];ST_FX.snap=['🦷 held fast','#ffb060','hit','🦷 Jaws <b>lock</b> onto #: held on the spot until the beast dies'];
 ST_FX.sleep=['💤 asleep','#b8a8ff','magic','💤 # <b>falls asleep</b> ($ s)']; // perks batch B: Plush Beds nap, the Ancient Wyrm's first 30 s
 ST_FX.hush=['🤫 hushed','#b8b0ff','magic','🤫 # is <b>hushed</b>: no magic in this room'];ST_FX.dark=['🌑 in the dark','#8890b0']; // perks batch C: Hush Ward, Snuffed Candles
+const DRIP_Y=.62; // Murk Drips cling under the beam of their lair until they fall
+const dripSpots=(q,n)=>Array.from({length:n},(_,i)=>{const k=(i+.5)/n-.5,h=q.w>=q.h;return{x:q.x+q.w/2+(h?k*q.w*.85:0),z:q.y+q.h/2+(h?0:k*q.h*.85),y:DRIP_Y}});
 function dressMinion(a,p){const d=p&&MINION_DRESS[p.id];if(d){a.tint(d[0],d[1]);a.group.scale.multiplyScalar(d[2])}}
 /* the Lich (Soul Scepter) and the Titan (Titan Heart) stand out: recoloured and bigger. f = {lich,titan} */
 function dressPerks(a,f){const grow=k=>{a.group.scale.multiplyScalar(k);a.height*=k;a.radius*=k};
@@ -385,12 +393,12 @@ function dressPerks(a,f){const grow=k=>{a.group.scale.multiplyScalar(k);a.height
 function wander(ms){
  if(invading||!G||!G.an)return;
  for(const a of minionActs){
-  if(!a.alive||a.path||!a.pl)continue;
+  if(!a.alive||a.path||!a.pl||a.kind==='drip')continue;
   if(!a.nextWalk){a.nextWalk=ms+500+Math.random()*3500;continue}
   if(ms<a.nextWalk)continue;
   a.nextWalk=0;
   const q=a.pl.rect,room=G.an.rooms[G.an.roomOf[q.y*G.N+q.x]];if(!room)continue;
-  const big=a.kind==='dragon'||a.kind==='ogre'||a.kind==='troll',traps=new Set(G.placed.filter(o=>G.plans[o.pi].type==='trap').flatMap(o=>rectCells(o.rect))),
+  const big=MIN[a.kind]&&MIN[a.kind].size==='large',traps=new Set(G.placed.filter(o=>G.plans[o.pi].type==='trap').flatMap(o=>rectCells(o.rect))),
    free=room.cells.filter(i=>!G.grid[i].e.includes('entrance')&&!traps.has(i)); // they don't stroll onto a trap sharing their room
   const cells=big?free.filter(i=>{const x=i%G.N,y=(i/G.N)|0;return x>=q.x&&x<q.x+q.w&&y>=q.y&&y<q.y+q.h}):free;if(!cells.length)continue;
   const to=cells[Math.floor(Math.random()*cells.length)],j=big?.15:.5,c=cellC(to),end={x:c.x+(Math.random()-.5)*j,z:c.z+(Math.random()-.5)*j};
@@ -405,8 +413,8 @@ function syncActors(){
  if(sig===actSig&&!heroActs.length)return;
  actSig=sig;heroActs=[];minionActs=[];R3.propReset();
  for(const pl of G.placed){const p=G.plans[pl.pi];if(p.type!=='lair')continue;
-  const sp=specOf(pl),spots=sp.n===1?[lairSpot(pl,p.k)]:multiSpots(pl,sp.n),pick=perkSlots(perkIds(pl),sp.n);
-  for(const[i,s]of spots.entries()){const a=Actors.create(p.k);dressMinion(a,p);a.perkF={lich:i===pick.lich&&p.k==='skeleton',titan:i===pick.titan};dressPerks(a,a.perkF);a.place(s.x,s.z,Math.PI/4+(Math.random()-.5)*.5,s.y);a.home=s;a.homeYaw=a.yaw;a.pl=pl;a.spec=sp;minionActs.push(a)}}
+  const sp=specOf(pl),spots=p.k==='drip'?dripSpots(pl.rect,sp.n):sp.n===1?[lairSpot(pl,p.k)]:multiSpots(pl,sp.n),pick=perkSlots(perkIds(pl),sp.n);
+  for(const[i,s]of spots.entries()){const a=Actors.create(p.k);dressMinion(a,p);a.perkF={lich:i===pick.lich&&p.k==='skeleton',titan:i===pick.titan};dressPerks(a,a.perkF);a.place(s.x,s.z,Math.PI/4+(Math.random()-.5)*.5,s.y);if(p.k==='drip')a.awake=false;a.home=s;a.homeYaw=a.yaw;a.pl=pl;a.spec=sp;minionActs.push(a)}}
  R3.setActors(minionActs);
 }
 /* grid path between two cells: open edges and door pairs (plus secret doors for minions) */
@@ -521,7 +529,7 @@ function makeBoulder(x,z){const T3=THREE,g=new T3.Group(),geo=new T3.Icosahedron
 
 /* ---- hero look per class ---- */
 const PARTY_COL=['#ffb347','#6fd0ff','#c58cff','#7be08a'];
-const STATE_ICON={wait:'⏳',inside:'🧭',fighting:'⚔️',retreat:'↩️',dead:'☠️',escaped:'✅'};
+const STATE_ICON={wait:'⏳',inside:'🧭',fighting:'⚔️',retreat:'↩️',stone:'🗿',dead:'☠️',escaped:'✅'};
 function flyLoot(a,s){ // from the piece of loot the hero is working on (raid.js picks it)
  const icons=['coin','coin','star','coin'];Look.VFX.coins(s.x,.25,s.z,7);
  for(let n=0;n<4;n++){const el=document.createElement('span');el.className='lootfly';el.innerHTML=ic(icons[n]);el.style.opacity=0;document.body.appendChild(el);
@@ -532,6 +540,11 @@ function flyLoot(a,s){ // from the piece of loot the hero is working on (raid.js
    requestAnimationFrame(step)})()}}
 const raidOpts=r=>r&&r.opts?r.opts:r&&r.seed!==undefined?{seed:r.seed}:{}; // the live raid must replay the stored result exactly: same options as simulate()
 
+let darkSrc=[]; // rooms a Blind Hunter is emptying of light right now (R3.setDark)
+/* before the raid: a Blind Hunter already sits in the dark, a little lighter so the room stays easy to build in */
+function syncDark(){if(!R3.setDark)return;if(!G||!G.an||document.body.classList.contains('title')){R3.setDark([]);return}
+ if(invading){R3.setDark(darkSrc);return}
+ R3.setDark(minionActs.filter(a=>a.kind==='hunter'&&a.alive).map(a=>{const p=a.group.position,rid=G.an.roomOf[cellAt(p)];return rid>=0?{key:rid,x:p.x,z:p.z,cells:G.an.rooms[rid].cells,k:.8}:null}).filter(Boolean))}
 function playInvasion(r,id){
  const live=()=>id===invId,fast=()=>inv.speed>=99,A=G.an,N=G.N,S=r.summary||{};
  const raid=Raid.create(raidOpts(r)),I=raid.init||{},DT=Raid.DT||.05;
@@ -554,7 +567,7 @@ function playInvasion(r,id){
    else{a=Actors.create(KINDS.includes(u.k)?u.k:'goblin');const l=lairOf(u.lair);dressMinion(a,l&&G.plans[l.pi]);dressPerks(a,u)}
    R3.addActor(a)}
   else if(a.path)a.walkPath([],{});
-  a.isMinion=u.side==='m';a.place(u.x,u.z,u.yaw||0);a.y0=Actors.FY;a.group.visible=true;
+  a.isMinion=u.side==='m';a.place(u.x,u.z,u.yaw||0);a.y0=Actors.FY;if(u.hid&&u.k==='drip')a.place(u.x,u.z,u.yaw||0,DRIP_Y);if(u.mech&&u.mech.heads)a.headN=u.ab.heads;a.group.visible=true;
   if(u.side==='h')barFor(a,{hero:true,icon:ic((FAM[u.k]||{f:'warrior'}).f)+(u.lvl||''),col:PARTY_COL[(u.party||0)%4]}) /* ---- heroes: levels ---- level next to the class icon */;else if(u.side==='m'&&!u.hid)barFor(a);
   return a};
  const retire=v=>{if(!v.a)return;dropBar(v.a);v.a.done=true;v.a=null};
@@ -571,7 +584,7 @@ function playInvasion(r,id){
  // ---------- HUD ----------
  const out={}; // hero id -> gold carried out (escape / still inside at the time limit)
  const total=r.lootTotal||S.lootTotal||I.lootTotal||0,limit=(S.maxLoss||G.L.maxLoss||0)*total;
- const hState=u=>{const v=V.get(u.id);if(out[u.id]!==undefined||u.state==='escaped')return'escaped';if(!u.alive)return'dead';if(!v||!v.a)return'wait';return STATE_ICON[u.state]?u.state:'inside'};
+ const hState=u=>{const v=V.get(u.id);if(out[u.id]!==undefined||u.state==='escaped')return'escaped';if(!u.alive)return'dead';if(!v||!v.a)return'wait';if(u.fx&&u.fx.stone)return'stone';return STATE_ICON[u.state]?u.state:'inside'};
  let hudT=0;
  const hud=force=>{const now=performance.now();if(!force&&now-hudT<200)return;hudT=now;
   const H=raid.units.filter(u=>u.side==='h'),sec=Object.values(out).reduce((t,x)=>t+x,0);setLootMeter(total,raid.captured(),S.maxLoss||G.L.maxLoss||0,true);if(!fx.hud)return;
@@ -621,10 +634,11 @@ function playInvasion(r,id){
    if(u.alive){const mv=u.anim==='walk';a.forceWalk=mv;
     if(mv&&dx*dx+dz*dz>1e-8)a.yawT=Math.atan2(dx,dz);else if(a.one!=='attack'){if(u.face)a.face(u.face.x,u.face.z);else if(typeof u.yaw==='number')a.yawT=u.yaw}}
    else{a.forceWalk=false;if(a.alive){a.die();setBar(a,0);a.setCarry(0)}}
-   if(!a.gone)a.group.visible=!!u.visible||!!u.hid||!a.alive;a.awake=!u.hid; /* enemies: the mimic sits there as a closed chest while hidden */
+   if(!a.gone)a.group.visible=!!u.visible||!!u.hid||!a.alive;a.awake=!u.hid;const st=!!(u.fx&&u.fx.stone);if(st!==!!a.stone&&a.petrify&&(st||u.alive))a.petrify(st); /* enemies: the mimic sits there as a closed chest while hidden */
    if(u.hp!==v.hp||(u.carry||0)!==v.carry){v.hp=u.hp;const c=u.side==='h'?Math.round(u.carry||0):0;if(c!==v.carry&&u.side==='h')a.setCarry(c);v.carry=c;setBar(a,u.alive?u.hp/u.max:0)}}
   for(const o of LV.values()){const l=o.l;if(l.hp!==o.hp){o.hp=l.hp;setBar(o,l.hp/(l.max||1),Math.max(0,Math.round(l.hp))+'')}}
   syncPiles();
+  darkSrc=raid.units.filter(u=>u.mech&&u.mech.snuff&&u.alive&&u.visible&&!u.gone&&u.room>=0).map(u=>{const v=V.get(u.id),p=v&&v.a?v.a.group.position:u;return{key:u.room,x:p.x,z:p.z,cells:A.rooms[u.room].cells,k:1}});
   // camera: the fight if there is one, otherwise the heroes on the move
   const fight=[],moving=[];
   for(const v of V.values()){const u=v.u,a=v.a;if(!a||!u.alive||!u.visible)continue;
@@ -644,7 +658,7 @@ function playInvasion(r,id){
    if(tg){a.attack(tg);markTarget(a,tg,hero,ms);attackLine(a,tg,hero,ms)}else{if(e.x!=null)a.face(e.x,e.z);a.attack(null)}break}
   case'attack':{const tu=byId(e.target),hero=u?u.side==='h':e.who&&e.who[0]==='h',col=hero?'#ffd23a':'#ff6a4a',ta=actorOf(e.target);
    if(!ta)break;hitT[e.target]=simT;
-   if(!F&&ta.alive&&ta.hit)ta.hit(a&&a.cfg?a.cfg.hitFx:'hit');num(ta,'-'+Math.round(e.dmg),col);
+   if(!F&&ta.alive&&ta.hit)ta.hit(a&&a.cfg?a.cfg.hitFx:'hit');if(hero&&e.dmg===0&&tu&&tu.ab&&tu.ab.rage){num(ta,'🛡 immune','#ffb0a0');if(every('imm'+tu.id,4))log('🐻 Physical blows do <b>nothing</b> to the enraged '+NM(tu),'mm');break}num(ta,'-'+Math.round(e.dmg),col);
    const more=(e.also||[]).map(o=>({u:byId(o.target),a:actorOf(o.target),dmg:o.dmg})).filter(o=>o.a);
    for(const o of more)hitT[o.u?o.u.id:'']=simT;
    if(e.poison)for(const x of[tu,...more.map(o=>o.u)])if(x&&!poisoned.has(x.id)){poisoned.add(x.id);log('🧪 '+NM(x)+' is <b>poisoned</b>','mm')}
@@ -656,7 +670,7 @@ function playInvasion(r,id){
    if(tu)log(NM(u)+' hits '+NM(tu)+' <span class=d>−'+Math.round(e.dmg)+'</span> <span class=dim>('+Math.max(0,Math.round(e.hp))+'/'+tu.max+' HP)</span>',hero?'hh':'mm',5200);
    else if(LV.get(e.target)){const o=LV.get(e.target);lairWobble(o);puff('dust',o.group.position.x+(Math.random()-.5)*.3,.3,o.group.position.z+(Math.random()-.5)*.3,1.2)}
    break}
-  case'miss':{const ta=actorOf(e.target);num(ta,e.dodge?'dodge':'miss','#b8b8c8');break}
+  case'miss':{const ta=actorOf(e.target);if(e.gust){num(ta,'🌪 blown away','#e0d4b4');puff('dust',e.x,.45,e.z,.8);break}num(e.blind?a:ta,e.dodge?'dodge':e.blind?'can\'t see':'miss','#b8b8c8');break}
   case'attackLair':{const o=LV.get(e.lair);if(!o)break;hitT[o.l.id]=simT;num(o,'-'+Math.round(e.dmg),'#ffd23a');lairWobble(o);
    puff('dust',o.group.position.x+(Math.random()-.5)*.3,.3,o.group.position.z+(Math.random()-.5)*.3,1.2);
    if(every('lair'+e.lair,2.5))log('🔨 '+ids(e.who).map(i=>NM(byId(i))).join(', ')+' smash the <b class=m>'+o.name+'</b> <span class=d>−'+Math.round(e.dmg)+'</span> ('+Math.max(0,Math.round(e.hp))+'/'+(o.l.max||'?')+')','hh');break}
@@ -668,7 +682,7 @@ function playInvasion(r,id){
    tween(2200,k=>{if(k>=1)o.gone=true});break}
   case'heal':{const ta=actorOf(e.target);if(!ta)break;num(ta,'+'+Math.round(e.amount),'#7dff9a');const p=ta.group.position;puff('magic',p.x,.3,p.z,.7);break}
   case'die':{const v=V.get(e.who);if(v&&v.a&&v.a.alive){if(!F&&u&&u.side==='h'){const p=v.a.group.position;R3.shake(.08);UI.buzz('hit');if(u.carry>0||v.carry>0)Look.VFX.coins(p.x,.35,p.z,16);R3.addActor(Look.ring(p.x,.1,p.z,.55,'#9ad0ff',.5))}v.a.die();setBar(v.a,0);v.a.setCarry(0)}
-   if(u&&u.side==='h')log('☠ '+NM(u)+' <span class=d>falls</span>'+(e.why==='trap'?' to a trap':e.why==='poison'?' to poison':''),'sys');
+   if(u&&u.side==='h')log('☠ '+NM(u)+' <span class=d>falls</span>'+(e.why==='trap'?' to a trap':e.why==='poison'?' to poison':e.why==='stone'?', left behind as a statue':''),'sys');
    else if(u)log('☠ '+NM(u)+' is slain','sys');poisoned.delete(e.who);hud(true);break}
   case'poison':{num(a,'🧪-'+Math.round(e.dmg),'#9aff5a');if(!e.left)poisoned.delete(e.who);break}
   case'revive':{if(a){const p=a.group.position;puff('magic',p.x,.3,p.z,1.6)}say(a,'Not yet!',1800,'bad');log('📿 '+NM(u)+' <b>gets back up</b>','mm');break}
@@ -684,7 +698,7 @@ function playInvasion(r,id){
    if(every('trap'+e.room+':'+e.plan,3))log('🪤 <b>'+pn+'</b> springs: '+Math.round(e.dmg)+' damage','mm');
    for(const id of hs){const x=actorOf(id);if(!x)continue;const p=x.group.position;puff(fk,p.x,Actors.FY,p.z,1.1);hurt(id,per,'#ff9a3a',fk==='fire'?'fire':'hit')}break}
   case'weaken':if(!every('wk'+e.squad+':'+e.room,5))break;log('🕸 The trap weakens the party\'s attacks (×'+e.mult+')','mm');break;
-  case'fire':{if(e.kind==='rock'||e.kind==='web'||e.kind==='gaze'||e.kind==='bomb'||(e.kind==='bolt'&&e.who&&e.who[0]==='m')/* perks batch C: goblin bomber, necromancer apprentice */){if(!F&&a){const p=a.group.position,tg=actorOf(e.target),q=tg?tg.group.position:{x:e.toX,y:Actors.FY,z:e.toZ}; /* enemies: troll rock, spider web, medusa gaze */
+  case'fire':{if(e.kind==='rock'||e.kind==='web'||e.kind==='gaze'||e.kind==='bomb'||(e.kind==='bolt'&&e.who&&e.who[0]==='m'&&!(a&&a.cfg&&a.cfg.ranged==='bolt'))/* perks batch C: goblin bomber, necromancer apprentice */){if(!F&&a){const p=a.group.position,tg=actorOf(e.target),q=tg?tg.group.position:{x:e.toX,y:Actors.FY,z:e.toZ}; /* enemies: troll rock, spider web, medusa gaze */
     R3.addActor(Actors.projectile(e.kind==='bomb'?'rock':e.kind,new THREE.Vector3(p.x,p.y+(a.height||.5)*.75,p.z),new THREE.Vector3(q.x,(q.y||Actors.FY)+.3,q.z)))}break}
    if(e.who&&byId(e.who))break; // a unit's own bolt/arrow/breath: its actor already draws it
    if(e.kind==='boulder'){if(!rolled){log('🪨 The golden monkey is lifted… <b>the boulder rolls!</b>','mm');say(actorOf(e.by),'Mine! …uh oh.',1800,'bad')}rollBoulder(e.x,e.z,e.toX,e.toZ,e.speed,e.room)}else shootArrow(e.x,e.z,e.toX,e.toZ,e.speed);break}
@@ -736,14 +750,25 @@ function playInvasion(r,id){
   case'burn':if(a){hitT[e.who]=simT;num(a,'🔥-'+Math.round(e.dmg),'#ff8a3a')}break;
   case'drain':num(a,'+'+Math.round(e.amount),'#ff4a6a');if(a&&every('dr'+e.who,4))log('🩸 '+NM(u)+' <b>drinks</b> '+Math.round(e.amount)+' HP','mm');break;
   case'absorb':log('🧊 '+NM(u)+' dissolves <b>'+Math.round(e.amount)+'g</b> out of '+NM(byId(e.target))+'\'s bag','mm');break;
-  case'reveal':if(a){a.awake=true;if(fx.bars&&!fx.bars.has(a))barFor(a);const p=a.group.position;puff('dust',p.x,.3,p.z,1.4);say(a,'SURPRISE!',1800,'bad')}log('📦 The treasure chest was a <b>'+(u?u.name:'Mimic')+'</b>!','mm');break;
+  case'reveal':if(a){a.awake=true;if(fx.bars&&!fx.bars.has(a))barFor(a);const p=a.group.position;if(u&&u.k==='drip'){a.y0=Actors.FY;puff('magic',p.x,.4,p.z,1.2);break}puff('dust',p.x,.3,p.z,1.4);say(a,'SURPRISE!',1800,'bad')}if(u&&u.k==='drip')break;log('📦 The treasure chest was a <b>'+(u?u.name:'Mimic')+'</b>!','mm');break;
   case'perkC':{const s=typeof PerkFxC!=='undefined'?PerkFxC.feed(e,id=>NM(byId(id))):'';if(s)log(s,'mm');break} /* perks batch C (perkfx-c.js) */
   case'perkB':{const s=typeof PerkFxB!=='undefined'?PerkFxB.feed(e,id=>NM(byId(id))):'';if(s)log(s,'mm'); /* perks batch B (perkfx-b.js) */
    if(e.x!=null)puff(e.k==='demon'||e.k==='orb'?'fire':'magic',e.x,.35,e.z,e.k==='demon'?2.4:1.3);if(a&&e.dmg)num(a,'-'+Math.round(e.dmg),'#c89aff');
    if(e.k==='rearm'&&e.plan==='boulder'){rolled=false;const pl=G.placed.find(q=>A.roomOf[q.rect.y*N+q.rect.x]===e.room&&G.plans[q.pi].site==='deadend'),pr=pl&&R3.propAt(pl.rect.x,pl.rect.y);for(const n of['idol','boulderRock']){const o=propPart(pr,n);if(o)o.visible=true}}
    if(a&&e.k==='sit')say(a,'Not… done…',1600,'bad');else if(a&&e.k==='getup')say(a,'STILL HERE!',1600,'bad');else if(a&&e.k==='resist')say(a,'No naps!',1400);else if(a&&e.k==='pin')say(a,'I\'m stuck!',1600,'bad');break}
-  case'summon':for(const id of ids(e.units)){const x=byId(id);if(x)puff('magic',x.x,.4,x.z,1)}say(a,'Children of the night!',2200,'bad');log('🦇 '+NM(u)+' calls '+ids(e.units).length+' '+(e.k==='bat'?'bats':e.k),'mm');break;
-  case'charge':say(a,'CHARGE!',1400,'bad');if(every('ch'+e.who,4))log('🐂 '+NM(u)+' <b>charges</b> '+NM(byId(e.target)),'mm');break;
+  case'summon':for(const id of ids(e.units)){const x=byId(id);if(x)puff('magic',x.x,.4,x.z,1)}{const n=ids(e.units).length,what=n+' '+minName(e.k,n).toLowerCase();
+   if(e.why==='split'){if(a&&!F){const p=a.group.position;R3.addActor(Look.ring(p.x,.1,p.z,1,'#5af0d8',.5))}log('🫧 '+NM(u)+' <b>splits</b> into '+what,'mm')}
+   else if(e.why==='crew'){if(a&&!F){const p=a.group.position;for(let i=0;i<4;i++)puff(i%2?'fire':'dust',p.x+(Math.random()-.5)*.7,.3,p.z+(Math.random()-.5)*.7,1.7);R3.shake(.2)}log('🛞 '+NM(u)+' <b>falls apart</b>: '+what+' tumble out','mm')}
+   else{say(a,'Children of the night!',2200,'bad');log('🦇 '+NM(u)+' calls '+what,'mm')}}break;
+  case'rage':if(a){num(a,'😡 enraged','#ff7a4a');const p=a.group.position;puff('hit',p.x,.5,p.z,1.6);if(!F)a.tint('#ff3a1a',.22)}log('🐻 '+NM(u)+' is <b>enraged</b>: 1.5× damage, and only magic can hurt it','mm');break;
+  case'ooze':if(!F){for(let i=0;i<9;i++){const an=i*.698,r=e.r*(.25+.6*((i*37%10)/10));puff('magic',e.x+Math.cos(an)*r*.5,.12,e.z+Math.sin(an)*r*.5,.5)}R3.addActor(Look.ring(e.x,.1,e.z,e.r,'#2f7a12',.8));Look.VFX.magic(e.x,.2,e.z,1.6,'#8ae04a')}
+   if(ids(e.heroes).length&&every('ooze',2))log('🟢 '+NM(u)+' <b>bursts</b>: '+ids(e.heroes).map(i=>NM(byId(i))).join(', ')+' wade through the muck','mm');break;
+  case'cleanse':{const ta=actorOf(e.target);num(ta,'✨ cleansed','#fff0b0');if(ta&&!F){const p=ta.group.position;Look.VFX.sparkle(p.x,.2,p.z,'#fff0b0',16,.25);R3.addActor(Look.ring(p.x,.1,p.z,.6,'#fff0b0',.5));if(e.stone)puff('dust',p.x,.35,p.z,1.3)}
+   if(e.stone)log('✨ '+NM(u)+' breaks the stone: '+NM(byId(e.target))+' <b>moves again</b>','hh');else if(every('cl'+e.who,4))log('✨ '+NM(u)+' cleanses '+NM(byId(e.target)),'hh');break}
+  case'free':num(a,'free!','#b0ffb0');break;
+  case'dark':if(every('dk'+e.who,6))log('🌑 '+NM(u)+' <b>drinks the light</b>: every blow in the dark is a coin toss','mm');break;
+  case'heads':if(a)a.headN=e.n;if(e.grow){num(a,'🐍 a new head!','#6af0c0');if(a){const p=a.group.position;puff('magic',p.x,.6,p.z,1.6)}log('🐍 '+NM(u)+' grows <b>another head</b> ('+e.n+')','mm')}break;
+  case'charge':say(a,'CHARGE!',1400,'bad');if(every('ch'+e.who,4))log((u?u.icon:'🐂')+' '+NM(u)+' <b>charges</b> '+NM(byId(e.target)),'mm');break;
   case'walls':{const pl=G.placed.find(q=>A.roomOf[q.rect.y*N+q.rect.x]===e.room&&G.plans[q.pi].id===e.plan),pr=pl&&R3.propAt(pl.rect.x,pl.rect.y),close=e.state==='close';
    if(close)log('🗜 The <b>Closing Walls</b> grind shut!','mm');
    for(const w of[propPart(pr,'wallA'),propPart(pr,'wallB')])if(w){const z0=w.userData.z0,z1=close?z0*.45:z0,zs=w.position.z;if(F)w.position.z=z1;else tween(close?600:900,k=>{w.position.z=zs+(z1-zs)*k})}break}
@@ -959,6 +984,7 @@ let faults=0;
 function frame(ms){requestAnimationFrame(frame);const real=(ms-last)/1000,dt=Math.min(.05,real);last=ms;if(document.hidden)return;
  placeBadges();wander(ms);if(document.body.classList.contains('title')&&!Look.reduced()){const a=dt*.07;titleTurn+=a;R3.rotateBy(a)}
  if(fx.tick)try{fx.tick(dt)}catch(err){console.error(err)} // the live raid: advance the engine, then draw its state (same capped frame time as the actors)
+ try{syncDark()}catch(err){if(faults++<20)console.error(err)}
  try{R3.update(dt,ms/1000);R3.draw()}catch(err){if(faults++<20)console.error(err)}
  Look.govern(real,()=>R3.applyQuality())}
 requestAnimationFrame(frame);

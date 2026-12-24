@@ -13,17 +13,10 @@ const FEAT={
  secret:{n:'Secret door (minions only, until heroes find it)'},
  window:{n:'Barred window (see and attack through it; nobody can pass)'}};
 const SN={c:'comfort',w:'warmth',b:'loot',a:'artifacts'}, SI={c:'🛏️',w:'🔥',b:'💰',a:'🔮'}, SKEYS=['c','w','b','a'];
-/* per = extra open room tiles (beyond the plan's footprint w*h) needed for +1 minion, cap = max extra minions. Plans may override per/cap. */
-const MIN={
- /* ---- enemies: type/size taxonomy (enemies.js adds the newer kinds); hp1 = the HP of ONE minion as written (no MINION_HP halving) ---- */
- skeleton:{name:'Skeleton',icon:'💀',w:1,h:2,need:{},hp:9,atk:3,guard:1,per:2,cap:4,prop:'a rack of old bones',type:'undead',size:'small'},
- goblin:{name:'Goblin',icon:'👺',w:2,h:2,need:{b:4,c:2},hp1:6,atk:4,guard:1,per:2,cap:4,prop:'a stolen-treasure nest',type:'goblinoid',size:'small'},
- ogre:{name:'Ogre',icon:'👹',w:3,h:3,need:{c:3,b:2},hp1:45,atk:15,guard:1,per:4,cap:2,prop:'a giant bed',type:'giant',size:'large'},
- troll:{name:'Troll',icon:'🧌',w:3,h:3,need:{c:4,w:3,b:2},hp1:50,atk:12,guard:1,per:4,cap:2,prop:'a bone cauldron',type:'giant',size:'large'},
- dragon:{name:'Dragon',icon:'🐉',w:4,h:4,need:{w:3,b:6,c:3},hp:90,atk:14,guard:1,per:6,cap:1,prop:'a hoard of gold',type:'dragon',size:'large'}};
-/* Room plans (cards). lair = houses a minion; buff = boosts minions in its room and linked rooms; trap = hurts invaders who pass through. */
+/* Every enemy kind. Filled by enemies.js from enemydata.js, which is the one place enemy numbers live (edit them on enemies.html). */
+const MIN={};
+/* Room plans (cards). lair = houses a minion (built by enemies.js from enemydata.js); buff = boosts minions in its room and linked rooms; trap = hurts invaders who pass through. */
 const PLANS={
- skeleton:{id:'skeleton',type:'lair',k:'skeleton',name:'Tomb',n:2},goblin:{id:'goblin',type:'lair',k:'goblin',n:3},ogre:{id:'ogre',type:'lair',k:'ogre'},troll:{id:'troll',type:'lair',k:'troll'},dragon:{id:'dragon',type:'lair',k:'dragon'},
  shrine:{id:'shrine',type:'buff',name:'Dark Altar',icon:'🕯️',w:2,h:2,need:{b:3,c:1},mult:1.5,prop:'a dark altar',desc:'Minions in this room and any room joined to it by a door fight with +50% attack.'},
  spikes:{id:'spikes',type:'trap',name:'Spike Hall',icon:'🪤',w:1,h:2,need:{},site:'hall',perTile:7,dmg:14,prop:'floor spikes',desc:'Needs a hallway: 2 or more tiles in a line with walls on both long sides. The spikes fill it for as far as both walls run unbroken, dealing 7 damage per tile to invaders who cross.'},
  pit:{id:'pit',type:'trap',name:'Flame Pit',icon:'🔥',w:2,h:2,need:{w:4},dmg:30,prop:'a gout of flame',desc:'Invaders crossing this room take 30 damage.'}};
@@ -31,19 +24,10 @@ const PLANS={
 /* Rarity: rarer rooms need more but are stronger. Cards are dealt by weight; each level caps the rarity it can deal. */
 const RAR={common:{i:0,w:10,n:'Common',col:'#9aa0b4'},uncommon:{i:1,w:6,n:'Uncommon',col:'#5ac85a'},rare:{i:2,w:3,n:'Rare',col:'#4a90e2'},epic:{i:3,w:1.2,n:'Epic',col:'#b25fe0'},legendary:{i:4,w:.5,n:'Legendary',col:'#ffb23a'}};
 /* look = which existing 3D prop set / actor model a room borrows. Lairs: n minions of model k. Buff: mult = attack x, hpm = HP x, scope room|linked|all, regen = HP per round. Trap: dmg on crossing, weaken = invader attack x for the rest of the run. */
-const LR=(id,name,icon,w,h,need,rarity,o)=>Object.assign({id,type:'lair',name,icon,w,h,need,rarity,desc:''},o);
 const BF=(id,name,icon,w,h,need,rarity,o)=>Object.assign({id,type:'buff',name,icon,w,h,need,rarity,look:'shrine'},o);
 const TR=(id,name,icon,w,h,need,rarity,o)=>Object.assign({id,type:'trap',name,icon,w,h,need,rarity,look:'spikes'},o);
 const NEWPLANS=[
  {id:'prison_cell',type:'prison',name:'Prison Cell',icon:'⛓️',w:1,h:1,need:{},rarity:'common',lock:16,look:'prison',prop:'a barred cell with a prisoner',desc:'Heroes must free the prisoner, busting the door or picking the lock. The prisoner is worth no loot and flees unharmed.'},
- LR('imp_nest','Imp Nest','😈',2,2,{w:1,b:1},'common',{k:'imp',n:3,hp:6,atk:2.5,look:'goblin',prop:'a nest of imps'}), /* enemies: imps are their own kind (enemies.js) */
- LR('bone_crypt','Bone Crypt','⚰️',2,3,{c:1,b:2},'uncommon',{k:'skeleton',n:3,hp:8,atk:3,look:'skeleton',prop:'three stacked sarcophagi'}),
- LR('goblin_warren','Goblin Warren','⛏️',3,3,{c:3,b:6},'rare',{k:'goblin',n:4,hp1:7,atk:4.5,look:'goblin',prop:'a looted warren'}), /* enemies: kept above the common goblin lair (6 HP, 4 attack) */
- LR('skeleton_legion','Skeleton Legion','🛡️',4,2,{c:2,b:5},'rare',{k:'skeleton',n:5,hp:8,atk:3,look:'skeleton',prop:'ranks of old soldiers'}),
- LR('ogre_hall','Ogre Feast Hall','🍖',3,4,{c:6,b:3,w:2},'epic',{k:'ogre',n:2,look:'ogre',prop:'a long feasting table'}), /* enemies: ogre/troll stats come from MIN */
- LR('troll_cavern','Troll Cavern','🪨',3,4,{c:7,w:5,b:4},'epic',{k:'troll',n:2,look:'troll',prop:'a bone-strewn cavern'}),
- LR('drake_roost','Drake Roost','🦎',3,3,{w:5,b:8,c:2},'epic',{k:'dragon',n:1,hp:70,atk:20,cap:1,look:'dragon',prop:'a scorched roost'}),
- LR('elder_dragon','Elder Dragon Sanctum','🐲',4,4,{w:6,b:14,c:5,a:1},'legendary',{k:'dragon',n:1,hp:190,atk:30,cap:1,look:'dragon',prop:'a mountain of gold'}),
  BF('training_yard','Training Yard','🥊',2,2,{c:2},'common',{mult:1.25,desc:'Minions here and in adjacent rooms fight with +25% attack.'}),
  BF('bunk_room','Bunk Room','🛌',2,2,{c:3},'common',{hpm:1.1,scope:'all',small:true,desc:'All small minions (skeletons, goblins, imps) in the dungeon have +10% HP.'}),
  BF('armory','Armory','🗡️',2,2,{b:2},'uncommon',{mult:1.3,desc:'Minions here and in door-linked rooms fight with +30% attack.'}),
@@ -61,7 +45,7 @@ const NEWPLANS=[
  TR('cursed_idol','Cursed Idol','🗿',2,2,{b:6,a:1},'epic',{dmg:0,weaken:.7,look:'shrine',desc:'Invaders hit 30% weaker for the rest of the run.'}),
  TR('soul_siphon','Soul Siphon','👁️',3,3,{w:4,b:8,a:1},'legendary',{dmg:60,weaken:.9,look:'pit',desc:'Invaders take 60 damage and hit 10% weaker for the rest of the run.'})];
 for(const p of NEWPLANS)PLANS[p.id]=p;
-for(const id of['skeleton','goblin','ogre','troll','dragon','shrine','spikes','pit'])PLANS[id].rarity='common';
+for(const id of['shrine','spikes','pit'])PLANS[id].rarity='common';
 const POOL=NEWPLANS.map(p=>p.id);
 /* Relics: each sits on its own tile on the map (never in the deck or hand). Worth `loot` units of treasure; its power and loot count only while the tile is connected
    to the ENTRANCE through open edges and doors (secret doors do not count). */
@@ -97,6 +81,8 @@ function growthText(p){const g=growthRule(p);return g.cap?`+1 per ${g.per===1?'e
 const MINION_HP=.5; // every minion's health, as a share of the number written on its plan
 const MINION_BUFF=1.5,buffed=v=>Math.round(v*MINION_BUFF*10)/10; // on top of that: every minion's base health and damage
 function lairSpec(p,roomTiles){const m=MIN[p.k];return{k:p.k,n:minionCount(p,roomTiles),hp:buffed(p.hp1||(p.hp?Math.round(p.hp*MINION_HP):m.hp1||Math.round(m.hp*MINION_HP))),atk:buffed(p.atk||m.atk)}} // enemies: hp1 (plan or kind) = one minion's HP as written
+/* 'wolves', 'goblin raiders', 'rat': a kind's name for n of them */
+const minName=(k,n)=>n>1?MIN[k].many||MIN[k].name+'s':MIN[k].name;
 function planName(p){return p.name||MIN[p.k].name+' lair'}
 function planIcon(p){return p.icon||MIN[p.k].icon}
 function planDims(p){const m=p.w?p:MIN[p.k];return{w:m.w,h:m.h,need:m.need}}
@@ -255,11 +241,12 @@ function newGame(i,bump){const g=buildRound(i+1,CAMP.seed+(bump||0)*977,null,0,i
    Playing one replaces all of them with a fresh draw: rarity-weighted, independent of earlier draws (nothing is used up), the HAND shown are distinct.
    A placement remembers the offer it came from. Taking it back (or losing its room) brings that offer back and sets the current one aside in G.pending;
    the next play returns to the set-aside offer instead of drawing, so take-back never gives a new draw. Deterministic in (run seed, draw number). */
-const HAND=3;
+const HAND=3,OFFER_MIX={lair:54,trap:21,buff:20,prison:5}; // the kind of card is drawn first, so new creatures never crowd out traps and buffs
 const offerPool=maxRar=>CAMP.stdPlans.concat(POOL.filter(id=>RAR[PLANS[id].rarity].i<=(maxRar||0)));
 function drawAt(n){const rnd=mulberry32((Math.imul(G.run.seed|0,48611)+Math.imul(n,92821)+5)|0),pool=offerPool(G.L.maxRar),out=[];
- while(out.length<HAND&&pool.length){const id=pick(rnd,pool.map(id=>[id,RAR[PLANS[id].rarity].w]));out.push(id);pool.splice(pool.indexOf(id),1)}
- if(n===1&&!out.some(id=>PLANS[id].type==='lair')&&out.length)out[out.length-1]=['skeleton','goblin'][Math.floor(rnd()*2)]; // the very first hand always holds something to put minions in
+ while(out.length<HAND&&pool.length){const kinds=Object.keys(OFFER_MIX).filter(t=>pool.some(id=>PLANS[id].type===t)),t=pick(rnd,kinds.map(t=>[t,OFFER_MIX[t]]));
+  const id=pick(rnd,pool.filter(id=>PLANS[id].type===t).map(id=>[id,RAR[PLANS[id].rarity].w]));out.push(id);pool.splice(pool.indexOf(id),1)}
+ if(n===1&&!out.some(id=>PLANS[id].type==='lair')&&out.length){const l=offerPool(G.L.maxRar).filter(id=>PLANS[id].type==='lair'),b=['skeleton','goblin'].filter(id=>l.includes(id)),q=b.length?b:l;if(q.length)out[out.length-1]=q[Math.floor(rnd()*q.length)]} // the very first hand always holds something to put minions in
  return out}
 function drawOffer(){G.draws=(G.draws||0)+1;return drawAt(G.draws)}
 const peekOffers=n=>Array.from({length:n},(_,i)=>drawAt((G.draws||0)+1+i)); // the next n draws, without taking them (tools)
@@ -465,7 +452,7 @@ const POISON_DMG=2,POISON_TICKS=3,WHET=1.4;
 /* perks C: what counts as MAGIC (Hush Ward, Boiling Troll Blood, the ghost's dodge, Arcane Lock...). ONE shared tag list: magic hero classes (MAGIC), hero abilities (heroes.js AB ids),
    area spells (aoe names), minion powers (enemies.js SPEC fields); any unit with magic:true is a magic user too. Healing is always magic.
    A future magic class / spell / power only needs its tag added here. */
-const MAGIC_TAGS={cls:MAGIC,ab:['ward','surge','spark','mend','undead','rites'],aoe:['Fireball','Smiting Aura','Soul Blast','Chain Spark'],mech:['leech','summon','gaze']};
+const MAGIC_TAGS={cls:MAGIC,ab:['ward','surge','spark','mend','undead','rites'],aoe:['Fireball','Smiting Aura','Soul Blast','Chain Spark'],mech:['leech','summon','gaze','petrify']};
 const magicUser=u=>!!u&&(MAGIC_TAGS.cls.includes(u.cls)||u.magic===true);
 const allPerks=()=>typeof PERKS==='undefined'?[]:PERKS;
 const perkInfo=id=>allPerks().find(p=>p.id===id);

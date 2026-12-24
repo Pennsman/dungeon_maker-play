@@ -85,6 +85,8 @@ li.plan.sel{border-color:var(--gold);background:#4a3318;transform:translateY(-4p
 #dtab{position:absolute;left:50%;bottom:100%;transform:translateX(-50%)!important;min-height:36px;padding:0 18px;font-size:13px;white-space:nowrap;border-bottom:0;border-radius:14px 14px 0 0;background:#2a1f3c;box-shadow:none;color:#d8c8ee;display:flex;align-items:center;gap:6px}
 #dtab .i{transition:transform .25s}#drawer.open #dtab .i{transform:rotate(180deg)}
 #dbody{overflow-y:auto;overscroll-behavior:contain;background:#1c1428;border-top:1px solid #5a4678;padding:10px;display:flex;flex-direction:column;gap:9px;visibility:hidden;transition:visibility .25s}#drawer.open #dbody{visibility:visible}
+.theme{display:inline-flex;align-items:center;gap:3px;margin:2px 6px 0 0;vertical-align:middle;padding:0 7px 0 5px;border-radius:9px;font:700 12px/18px system-ui,sans-serif;color:var(--th);background:#170f22;white-space:nowrap}.theme .i{width:13px;height:13px}#rpop .theme{margin:3px 0 0}
+li.plan .art{position:relative}.thb{position:absolute;left:4px;top:4px;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#170f22e6;color:var(--th)}.thb .i{width:14px;height:14px;vertical-align:0}
 .pdet{--rar:#9aa0b4;flex:none;display:grid;grid-template-columns:96px 1fr;gap:0 12px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--rar);border-radius:13px;overflow:hidden;font-size:14px}.pdet .art{min-height:92px;height:100%}.pdet>div{padding:9px 11px 10px 0}.pdet b{font-size:16px;font-family:var(--serif)}.pdet p{margin:3px 0 5px;color:#d2c5e2;font-size:13px}
 small.rq{display:flex;gap:7px;align-items:center;margin-top:2px;font-size:13px}small.rq span{flex:1}small.rq em{font-style:normal;font-weight:700}small.rq>.i{width:15px;height:15px}small.rq.ok{color:var(--ok)}small.rq.no{color:#e2d6ee}small.rq.no>.i,small.rq.no em{color:var(--bad)}
 #foes{position:fixed;left:calc(10px + var(--sal));right:calc(var(--r) + 10px);bottom:calc(var(--sheet) + 10px);max-height:calc(100% - var(--sheet) - var(--top) - 16px);max-width:520px;margin:auto;overflow-y:auto;overscroll-behavior:contain;z-index:29;background:#1c1428fa;border:1px solid #a85a48;border-radius:18px;padding:12px;font-size:14px;box-shadow:0 14px 40px #000c;animation:rise .2s ease-out}
@@ -213,17 +215,18 @@ body.raid #side>*,body.raid #menuw,body.raid #binv,body.raid #goldw,body.raid #n
  <div class="sendrow"><button id="nextraid" title="Next raid: tap for details" aria-label="Next raid details"></button><button id="bsend2" class="cta">Send the invaders</button></div>
 </div>
 <script src="lib/three/three.min.js"></script>
-<script src="look.js?v=1"></script>
+<script src="look.js?v=2"></script>
 <script src="perks.js?v=3"></script>
-<script src="core.js?v=845"></script>
-<script src="enemies.js?v=4"></script>
+<script src="core.js?v=912"></script>
+<script src="enemydata.js?v=1"></script>
+<script src="enemies.js?v=8"></script>
 <script src="heroes.js?v=1"></script>
-<script src="raid.js?v=8"></script>
+<script src="raid.js?v=10"></script>
 <script src="perkfx-c.js?v=2"></script>
 <script src="perkfx-a.js?v=2"></script>
 <script src="perkfx-b.js?v=2"></script>
-<script src="actors.js?v=900"></script>
-<script src="render3d.js?v=900"></script>
-<script src="ui.js?v=1"></script>
-<script src="game.js?v=900"></script>
+<script src="actors.js?v=912"></script>
+<script src="render3d.js?v=911"></script>
+<script src="ui.js?v=2"></script>
+<script src="game.js?v=911"></script>
 </body></html>

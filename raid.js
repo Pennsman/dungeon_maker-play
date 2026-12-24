@@ -207,7 +207,7 @@ function create(opts){
  const mkMinion=(o,home)=>{const ks=kindStats(o.k,1),m=unitBase(Object.assign({side:'m',mode:1,home,room:home,post:home,base:home,job:{kind:'idle',room:home}},ks,o));
   m.rate=MIN_RATE[m.k]||1;m.beast=!!(MIN[m.k]&&MIN[m.k].type==='beast');if(EN)EN.dress(m);return m};
  /* ---- enemies: kind mechanics + statuses live in enemies.js; these are the engine internals it may use ---- */
- const EN=typeof Enemies!=='undefined'?Enemies.attach(R,{now:()=>T,DT,ev,rnd,takeHit:(h,d)=>takeHit(h,d)/* heroes: Iron Skin, Shield Wall, Arcane Ward */,M,H,lairs,hosts,loot,banner,MAGIC,WHET,perkIds,inside:u=>inside(u),sees:(p,q)=>sees(p,q),moveTo:(u,x,z)=>moveTo(u,x,z),
+ const EN=typeof Enemies!=='undefined'?Enemies.attach(R,{now:()=>T,DT,ev,rnd,takeHit:(h,d)=>takeHit(h,d)/* heroes: Iron Skin, Shield Wall, Arcane Ward */,M,H,lairs,hosts,loot,banner,MAGIC,WHET,perkIds,nbRoom,inside:u=>inside(u),sees:(p,q)=>sees(p,q),moveTo:(u,x,z)=>moveTo(u,x,z),
   setAnim:(u,a,d)=>setAnim(u,a,d),faceTo:(u,x,z)=>faceTo(u,x,z),hurtH:(h,d,w)=>hurtH(h,d,w),hurtM:(m,d)=>hurtM(m,d),fallM:(m,w)=>fallM(m,w),killHero:(h,w)=>killHero(h,w),onHit:(v,by)=>onHit(v,by),
   engage:(u,t,w,urg)=>engage(u,t,w,urg),mkMinion:(o,home)=>mkMinion(o,home),multAt:r=>multAt(r),pileSet:r=>pileSet(r)}):null;
  /* ---- end enemies ---- */
@@ -358,7 +358,8 @@ function create(opts){
    if(n){u.tauntT=T+6;ev('ability',{who:u.id,ab:'taunt',name:'Taunt',n})}}
   if(a.rally&&!u.rallied){u.rallied=true;const l=live(u.sq).filter(x=>x.room===u.room);for(const x of l)x.rallyT=T+10;ev('ability',{who:u.id,ab:'rally',name:'Rally Cry',heroes:l.map(x=>x.id)})}};
  const look=u=>{ // perception: who can this unit see / who is it fighting
-  if(u.side==='h'){const s=u.sq;if(s.push||s.mode==='stack'||s.mode==='wait'){if(u.tgt)dropTgt(u);return}
+  if(EN&&EN.stoned(u)){if(u.tgt)dropTgt(u);return}
+  if(u.side==='h'){const s=u.sq;if(!(EN&&EN.rooted(u)/* enemies: held in a Snapjaw's jaws, it fights whatever the squad does */)&&(s.push||s.mode==='stack'||s.mode==='wait')){if(u.tgt)dropTgt(u);return}
    if(u.room>=0)for(const m of M)if(m.alive&&m.visible&&m.room===u.room)s.seen.add(m.id)}
   const cur=u.tgt&&validFoe(u,u.tgt)?u.tgt:null;if(u.tgt&&!cur)dropTgt(u);
   if(u.pb!==null&&PB&&u.side==='m'){const f=PB.focus(u,cur);if(f&&validFoe(u,f)){if(f!==cur)engage(u,f,'seen',!!cur);return}} /* perk hook B: Pick on the Squishy One, the Fallen Champion (go for the preferred hero first) */
@@ -382,12 +383,12 @@ function create(opts){
   ev('die',{who:h.id,party:h.party,squad:s.id,room:rid,why:why||'monster',x:r2(h.x),z:r2(h.z)});if(PA&&PA.heroDied)PA.heroDied(h,rid); /* perk hook A: Blood Frenzy */if(rising)graves.push({at:T+RISE_TICKS,room:rid,hero:h.id,x:h.x,z:h.z});
   if(!live(s).length){s.alive=false;ev('squadWiped',{squad:s.id,party:s.party,room:rid})}};
  const hurtH=(h,d,why)=>{h.hp-=d;if(h.hp<=0)killHero(h,why)};
- const hurtM=(m,d)=>{if(m.pc!==null&&PC)d=PC.hurtK(m,d); /* perk hook C: Shield Wall */if(m.armor)d=M_max(.5,r1(d-m.armor));m.hp-=d;return d}; // returns the damage actually done
+ const hurtM=(m,d,phys)=>{if(phys&&m.ab!==null&&m.ab.rage)return 0; /* enemies: enraged = immune to physical damage */if(m.pc!==null&&PC)d=PC.hurtK(m,d); /* perk hook C: Shield Wall */if(m.armor)d=M_max(.5,r1(d-m.armor));m.hp-=d;return d}; // returns the damage actually done
  /* ---- heroes: levels ---- a monster blow on a hero: Iron Skin (-1, min .5), Shield Wall (x.8), Arcane Ward absorbs first; returns the damage taken */
  const takeHit=(h,d)=>{if(h.hab){if(h.hab.iron)d=M_max(.5,d-1);if(h.dmgM!==1)d=r1(d*h.dmgM);if(h.ward>0){const a=M_min(h.ward,d);h.ward=r1(h.ward-a);d=r1(d-a)}}h.hp-=d;return d};
  const fallM=(m,why)=>{if(m.hp>0||!m.alive)return;
   if(m.lives>0){m.lives--;m.hp=REVIVE_HP;m.max=M_max(m.max,REVIVE_HP);ev('revive',{who:m.id,room:m.room,lair:m.lair,hp:m.hp})}
-  else{if(PB&&m.pb!==null&&PB.sit(m))return; /* perk hook B: Too Stubborn to Die */m.alive=false;m.hp=0;m.deadT=T;m.tgt=null;m.tgtId=null;m.swing=null;setAnim(m,'die',1);ev('die',{who:m.id,room:m.room,lair:m.lair,why,x:r2(m.x),z:r2(m.z)});if(PA&&m.pa!==null&&PA.fall)PA.fall(m)/* perk hook A: Belly Flop */;if(PB)PB.died(m,why)/* perk hook B: bones, grudge, split, demon pact */}};
+  else{if(PB&&m.pb!==null&&PB.sit(m))return; /* perk hook B: Too Stubborn to Die */m.alive=false;m.hp=0;m.deadT=T;m.tgt=null;m.tgtId=null;m.swing=null;setAnim(m,'die',1);ev('die',{who:m.id,room:m.room,lair:m.lair,why,x:r2(m.x),z:r2(m.z)});if(PA&&m.pa!==null&&PA.fall)PA.fall(m)/* perk hook A: Belly Flop */;if(EN)EN.fall(m)/* enemies: splitting slimes, the crawler's crew */;if(PB)PB.died(m,why)/* perk hook B: bones, grudge, split, demon pact */}};
  const take=(h,rid,a,underFire,src)=>{if(PA&&PA.loot)a=PA.loot(h,rid,a); /* perk hook A: Lead-Lined Coins, Rat Problem */loot[rid]-=a;if(loot[rid]<1e-6)loot[rid]=0;h.carry+=a;pileSet(rid);
   const e=ev('loot',{who:h.id,party:h.party,squad:h.sq.id,room:rid,amount:r1(a),carried:rd(h.carry),left:rd(loot[rid])});if(underFire)e.underFire=true;if(src){e.sx=r2(src.x);e.sz=r2(src.z);e.sk=src.k}
   const b=boulders[rid];if(b&&!b.by)rollBoulder(rid,b,h);if(EN)EN.loot(h,rid);if(PB)PB.take(h,rid,a)/* perk hook B: Fool's Gold, Do Not Touch Orb */}; // enemies: looting wakes a mimic
@@ -406,11 +407,11 @@ function create(opts){
    /* ---- heroes: levels ---- Rally Cry x1.25, Mana Surge (every 3rd spell x2), Chain Spark (+1 target within 1 tile at half), Backstab (first blow on a monster x3), Turn Undead (x2), Pinning Shot */
    let sp=null,k=u.rallyT>T?1.25:1,stab=false;if(hb){if(hb.spark&&!aoe){sp=extras({aoe:null},t,2,M)[0]||null;if(sp)tgs.push(sp)}if(hb.surge&&u.ranged&&(++u.surge)%3===0)k*=2}
    const d=r1(u.atk*u.rate*u.fight*(aoe?aoe.share:1)*k),done=tgs.map((m,i)=>{let x=i&&m===sp?.5:1;if(m.pa!==null&&PA)x*=PA.inMul(u,m); /* perk hook A: Thick Skulls */if(PB)x*=PB.def(u,m); /* perk hook B: Endless Night shrine (-20% magic damage) */
-    if(hb){if(hb.undead&&((MIN[m.k]&&MIN[m.k].type==='undead')||m.risen||m.lich))x*=2;if(!i&&u.stab&&!u.stab.has(m.id)){u.stab.add(m.id);x*=3;stab=true}}return hurtM(m,x===1?d:r1(d*x))});
+    if(hb){if(hb.undead&&((MIN[m.k]&&MIN[m.k].type==='undead')||m.risen||m.lich))x*=2;if(!i&&u.stab&&!u.stab.has(m.id)){u.stab.add(m.id);x*=3;stab=true}}return hurtM(m,x===1?d:r1(d*x),!magicUser(u)||u.hush)});
    const e=ev('attack',{who:u.id,party:u.party,target:t.id,room:t.room,dmg:done[0],hp:left(t)});if(aoe||sp){e.aoe=aoe?aoe.name:'Chain Spark';e.also=tgs.slice(1).map((m,i)=>({target:m.id,dmg:done[i+1],hp:left(m)}))}
    if(stab)e.backstab=true;if(hb&&hb.pin)t.pinT=T+2;
    for(const m of tgs){onHit(m,u);fallM(m,'hero')}if(PC)PC.struck(u,tgs,done)/* perk hook C: Spiked Collars */}
-  else{const aoe=u.aoe,tgs=[t].concat(extras(u,t,aoe?aoe.hits:1,H)),d=r1((u.pb!==null&&PB?PB.atk(u,t):u.atk)/* perk hook B: Gang Mentality, Hoard Pride, Squishy */*u.rate*multAt(u.room)*(aoe?aoe.share:1)*(u.pa!==null&&PA?PA.outMul(u,t):1)),left=h=>M_max(0,rd(h.hp)); /* perk hook A: Jump Scare, Blood Frenzy, Paper Crown */
+  else{const aoe=u.aoe,tgs=[t].concat(extras(u,t,aoe?aoe.hits:1,H)),d=r1((u.pb!==null&&PB?PB.atk(u,t):u.atk)/* perk hook B: Gang Mentality, Hoard Pride, Squishy */*u.rate*multAt(u.room)*(aoe?aoe.share:1)*(u.pa!==null&&PA?PA.outMul(u,t):1)*(EN?EN.out(u):1)/* enemies: the shaman's mob */),left=h=>M_max(0,rd(h.hp)); /* perk hook A: Jump Scare, Blood Frenzy, Paper Crown */
    const took=tgs.map(h=>{const x=takeHit(h,d);if(u.poison&&h.hp>0){h.poisonLeft=POISON_TICKS;h.poisonT=1;h.poisoned=true}return x});
    const e=ev('attack',{who:u.id,target:t.id,room:t.room,dmg:took[0],hp:left(t)});if(u.poison)e.poison=true;if(aoe){e.aoe=aoe.name;e.also=tgs.slice(1).map((h,i)=>({target:h.id,dmg:took[i+1],hp:left(h)}))}
    for(const h of tgs){if(h.hp<=0)killHero(h,'monster');else onHit(h,u)}if(EN)EN.hit(u,tgs,d);if(u.pa!==null&&PA)PA.hit(u,tgs,d)/* perk hook A: Sticky Fingers */;if(u.pc!==null&&PC)PC.mhit(u,tgs,d)/* perk hook C: Wing Buffet, Hungry Chest */;if(PB)PB.hit(u,tgs,d)/* perk hook B: leech, webs, waking nappers, the Fallen Champion */}}; // enemies: burn, knockback, lifesteal, engulf...
@@ -426,6 +427,7 @@ function create(opts){
   p.x=p.tx;p.z=p.tz;P.splice(i,1);
   let hit=null;const t=p.target;if(inside(t)&&hyp(t.x-p.x,t.z-p.z)<=.2+t.r)hit=t;
   else{let bd=1e9;for(const f of(p.side==='h'?M:H)){if(!inside(f))continue;const d=hyp(f.x-p.x,f.z-p.z);if(d<=.2+f.r&&d<bd){bd=d;hit=f}}}
+  if(hit&&EN&&EN.astray(p.owner,hit))continue; // enemies: Dust Devils
   if(hit)strike(p.owner,hit);else ev('miss',{who:p.owner.id,target:t.id,x:r2(p.x),z:r2(p.z)})}};
 
  /* ================= traps ================= */
@@ -445,11 +447,11 @@ function create(opts){
  const stepRunners=()=>{for(let i=runners.length-1;i>=0;i--){const q=runners[i],s0=q.s;q.s=M_min(q.len,q.s+q.v*DT);
   if(q.kind==='arrow'){let hit=null,hd=1e9;
    for(const h of H){if(!inside(h)||!q.a.set.has(h.cc))continue;const d=along(q.dir,h.x,h.z,q.ox,q.oz);if(d>s0-.15&&d<=q.s+h.r&&d<hd){hd=d;hit=h}}
-   if(hit){runners.splice(i,1);const at=cellOf(hit.x,hit.z),dm=r1(q.a.dmg*trapMul(hit,q.a));knowTrap(q.a,hit);ev('arrow',{room:hit.room,squad:hit.sq.id,plan:q.a.p.id,hero:hit.id,dmg:dm,from:q.a.from,at,dir:q.dir,x:r2(hit.x),z:r2(hit.z),hp:M_max(0,rd(hit.hp-dm))});hurtH(hit,dm,'trap');if(hit.alive)onHitTrap(hit);continue}
+   if(hit){runners.splice(i,1);if(EN&&EN.astray(null,hit))continue;const at=cellOf(hit.x,hit.z),dm=r1(q.a.dmg*trapMul(hit,q.a));knowTrap(q.a,hit);ev('arrow',{room:hit.room,squad:hit.sq.id,plan:q.a.p.id,hero:hit.id,dmg:dm,from:q.a.from,at,dir:q.dir,x:r2(hit.x),z:r2(hit.z),hp:M_max(0,rd(hit.hp-dm))});hurtH(hit,dm,'trap');if(hit.alive)onHitTrap(hit);continue}
    if(q.s>=q.len){runners.splice(i,1);ev('miss',{who:null,plan:q.a.p.id,target:q.aim,x:r2(q.ox+DIRS[q.dir][0]*q.len),z:r2(q.oz+DIRS[q.dir][1]*q.len)})}continue}
   // boulder: crushes every hero and minion whose position it passes
   for(const u of R.units){if(u.side==='x'||!inside(u)||u.fly||q.hit.has(u)||!q.b.set.has(u.cc))continue; /* enemies: fliers / ghosts */const d=along(q.dir,u.x,u.z,q.ox,q.oz);if(d>q.s+u.r||d<-.5)continue;
-   q.hit.add(u);const dmg=u.side==='h'?r1(q.b.dmg*trapMul(u,q.b)):hurtM(u,u.pb!==null&&PB?PB.trapDmg(u,q.b.dmg):q.b.dmg)/* perk hook B: Second Chin */;if(u.side==='h'){q.heroes.push(u);u.hp-=dmg;knowTrap(q.b,u)}
+   q.hit.add(u);const dmg=u.side==='h'?r1(q.b.dmg*trapMul(u,q.b)):hurtM(u,u.pb!==null&&PB?PB.trapDmg(u,q.b.dmg):q.b.dmg,true)/* perk hook B: Second Chin */;if(u.side==='h'){q.heroes.push(u);u.hp-=dmg;knowTrap(q.b,u)}
    else q.monsters.push({target:u.id,dmg,hp:M_max(0,rd(u.hp))});
    ev('crush',{who:u.id,room:q.rid,plan:q.b.p.id,dmg,hp:M_max(0,rd(u.hp))});
    if(u.side==='h'){if(u.hp<=0)killHero(u,'trap');else onHitTrap(u)}else fallM(u,'trap')}
@@ -555,7 +557,9 @@ function create(opts){
  const squadStep=s=>{
   if(!s.alive||s.done)return;
   if(!s.spawned){if(T>=s.start&&ent>=0)spawn(s);else return}
-  const l=live(s);if(!l.length){s.done=true;return}
+  let l=live(s);if(!l.length){s.done=true;return}
+  /* enemies: statues. A squad waits by a petrified friend while one of its healers can still cleanse it, otherwise it goes on without it */
+  let statue=null;if(EN){statue=l.find(EN.stoned)||null;if(statue){l=l.filter(h=>!EN.stoned(h));if(!l.length)return}}
   s.focus=-1;for(const h of l)if(h.visible&&h.room>=0){s.focus=h.room;break}
   if(s.mode==='stack'){for(const h of l)setGoal(h,h.stack||stairFoot,SPD.walk);if(breached){s.mode='explore';s.next=ent}else return}
   if(s.mode==='retreat'&&hungry()){s.mode='explore';s.push=false;s.next=-1;s.room=s.focus>=0?s.focus:ent;for(const h of l)h.state='inside'} // loot turned up again: the curse drags them back
@@ -567,6 +571,7 @@ function create(opts){
    for(const h of l2){if(!s.push&&!s.panic&&h.hp>h.max*.5&&h.grd>=.6&&!h.tgt&&h.room>=0&&h.linger<LINGER_S&&loot[h.room]>1e-6&&pileOf[h.room]){lingerStep(h);continue} // a greedy hero grabs a last handful on the way out
     setGoal(h,stairTop,SPD.retreat)}return}
   if(fighting){s.think=0;s.wait=0;for(const h of l)if(!h.tgt)hold(h);return}
+  if(statue&&s.mode!=='stack'){const c=l.find(EN.canCure);if(c&&(s.cureT=(s.cureT||0)+DT)<20){for(const h of l)if(h===c&&h.room!==statue.room)setGoal(h,{x:statue.x,z:statue.z},SPD.walk);else hold(h);return}}else s.cureT=0;
   if(s.think>0){s.think-=DT;for(const h of l)hold(h);if(s.think<=0)decide(s);return}
   if(s.next>=0){let n=0,m=0;const lg=[];for(const h of l){if(lingers(h,s)){lingerStep(h);lg.push(h);continue}m++;if(h.room===s.next&&h.cc!==ST)n++} // on the stairs is not yet in the room // ---- heroes: levels ---- greedy followers linger over a pile (max 5 s, next room only)
    if(m&&n*2>=m)arrive(s);else{for(const h of l)if(!lg.includes(h))setGoal(h,heroSpot(h,s.next),SPD.walk);return}}
@@ -689,6 +694,7 @@ function create(opts){
    if(h.tgt&&h.c.fight<1&&h.c.lootSpeed>0&&h.room>=0&&loot[h.room]>1e-6&&(h.fireLootT-=DT)<=0){const at=(srcC2[h.room]||(srcC2[h.room]=lootSources(h.room))).find(s=>{const p=spotOf(h,s,h.room);return hyp(h.x-p.x,h.z-p.z)<=LOOT_R+.2});
     if(at){h.fireLootT+=1;take(h,h.room,M_min(loot[h.room],h.c.lootSpeed*LOOT_RATE*h.lootM*(h.hab&&h.hab.fingers?1:.5)),true,at)}} // thieves steal mid-fight, if they are beside something, at half speed (Light Fingers: full)
    if(h.hab&&h.hab.wind&&!h.windUsed&&h.hp<h.max*.3){h.windUsed=true;const g=r1(M_min(h.max*.4*(PB?PB.heal():1)/* perk hook B: Endless Night */,h.max-h.hp));h.hp+=g;ev('ability',{who:h.id,ab:'wind',name:'Second Wind',amount:g,hp:rd(h.hp)})} // ---- heroes: levels ----
+   if(EN&&h.c.heal){EN.cure(h);if(EN.stoned(h))continue}
    if(h.c.heal&&(h.healT-=DT)<=0){h.healT+=1;if(h.room>=0&&(M.some(m=>inside(m)&&m.room===h.room)||H.some(x=>x.tgt&&x.room===h.room&&inside(x)))){let w=null;
      for(const x of H)if(inside(x)&&x.room===h.room&&x.hp<x.max&&(!w||x.hp/x.max<w.hp/w.max))w=x;
      if(w){const g=M_min(h.c.heal*h.healM,w.max-w.hp);w.hp+=g;ev('heal',{who:h.id,target:w.id,room:h.room,amount:r1(g),hp:rd(w.hp)})}}}}
