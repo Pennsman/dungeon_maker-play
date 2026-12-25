@@ -37,7 +37,7 @@ function raidParties(w){/* ---- heroes: levels ---- named heroes: name, level, c
 /* loot at stake right now (mirrors core.js simulate): props in hero-reachable rooms + lair hoards + the vault */
 function lootStat(){const A=G.an;let t=0;for(const r of A.rooms)if(r.hero)t+=r.b*LOOT_UNIT;
  for(const pl of G.placed){const p=G.plans[pl.pi];if(p.type!=='lair')continue;const r=A.rooms[A.roomOf[pl.rect.y*G.N+pl.rect.x]];if(r&&r.hero)t+=lairHoard(p)*LOOT_UNIT}
- for(const q of A.relics)if(q.active)t+=PLANS[q.id].loot*LOOT_UNIT;
+ {const ph=phylacteries();for(const q of A.relics)if(q.active&&!ph.has(q.cell)/* smashed, never stolen */)t+=PLANS[q.id].loot*LOOT_UNIT}
  for(const pl of G.placed){const p=G.plans[pl.pi],r=A.rooms[A.roomOf[pl.rect.y*G.N+pl.rect.x]];if(p.idol&&r&&r.hero)t+=p.idol*LOOT_UNIT}
  for(const pl of G.placed){const r=A.rooms[A.roomOf[pl.rect.y*G.N+pl.rect.x]];if(!r||!r.hero)continue;const c=perkIds(pl);
   if(c.includes('perk_doomsday_orb'))t+=300;if(G.plans[pl.pi].idol&&c.includes('perk_double_idol'))t+=50} // Do Not Touch Orb, Jeweled Monkey
@@ -56,6 +56,9 @@ function updateHud(){
 function needText(){return''}
 function row(icon,title,sub,ok){return`<li class="${ok?'ok':''}"><span class=ic>${icon}</span><div><b>${title}</b><small>${sub}</small></div><span class=chk>${ok?'✓':'○'}</span></li>`}
 let selPlan=null,invading=false;
+let selAnchor=null; // the placed lair (its pi) whose coffin or phylactery is being chosen
+const anchorName=p=>p.anchor==='relic'?'phylactery':'coffin',canMove=pi=>{const q=planPlaced(pi);return!!q&&anchorOf(q).length>1};
+function pickAnchor(pi){if(invading||!canMove(pi))return;selPlan=null;selPerk=null;closeRoom();selAnchor=selAnchor===pi?null:pi;refreshCursor();updateUI()}
 let selPerk=null,perkPt=null; // perk card being placed (its uid), and where the pointer was last (picks between two doors of one tile)
 /* can the player still add to this room: an open side facing an empty cell they can build on (the map edge and the stairs give no room) */
 const canGrow=r=>r.cells.some(c=>G.grid[c].e.some((f,d)=>{const x=c%G.N+DIRS[d][0],y=((c/G.N)|0)+DIRS[d][1];return f===0&&!maskAt(x,y)&&!G.grid[y*G.N+x]}));
@@ -76,11 +79,12 @@ function planRows(p,i){
  const d=planDims(p),best=bestRoom(p,i);
  const rows=[{ok:!!(best&&best.pfit[i].rect),sp:1,ic:ic('grid'),txt:sizeText(p),cur:best?(p.site?'none yet':best.cells.length+(best.cells.length===1?' tile':' tiles')):'no room'}];
  for(const k of SKEYS)if(d.need[k]){const have=best?best[k]:0;rows.push({ok:have>=d.need[k],ic:SI[k],txt:SN[k],cur:have+'/'+d.need[k]})}
+ const bar=best&&best.pfit[i].bar||planBar(p);if(bar)rows.push({ok:false,bar:1,ic:ic('info'),txt:bar,cur:''}); // one dragon per dungeon, a relic for the Lich, a second room for the coffin
  return rows}
 /* offer card: picture, name and requirements only (have/need for the resources, shape for the space) */
 function planCard(p,i){
  const tg=planTargets(i).length,R=RAR[p.rarity||'common'];
- const req=planRows(p,i).map(q=>`<span class="${q.ok?'ok':''}" title="${q.txt}">${q.ic}${q.sp?q.txt.replace(/ space| \(.*\)/g,''):q.cur}</span>`).join('');
+ const req=planRows(p,i).filter(q=>!q.bar).map(q=>`<span class="${q.ok?'ok':''}" title="${q.txt}">${q.ic}${q.sp?q.txt.replace(/ space| \(.*\)/g,''):q.cur}</span>`).join('');
  return`<li role=button tabindex=0 style="--rar:${R.col}" class="plan ${tg?'ready':''} ${selPlan===i?'sel':''}" data-pi="${i}" title="${p.desc||''}">${UI.planArt(p,'',`<span class=emo>${planIcon(p)}</span>`+(themeOf(p)?`<span class=thb style="--th:${themeOf(p).col}" title="${themeOf(p).n}">${ic('t-'+themeOf(p).id)}</span>`:''))}<b>${planName(p)}</b><div class=rqs>${req}</div></li>`}
 /* what the held tile adds to a room, shown down the left of its preview */
 function tileStats(cur){
@@ -91,10 +95,15 @@ function tileStats(cur){
 /* the enemy type of a lair: drawn icon and name; the ability in one line */
 const themeOf=p=>p.type==='lair'?Enemies.kindInfo(p.k).theme:null;
 const themeTag=p=>{const t=themeOf(p);return t?`<span class=theme style="--th:${t.col}">${ic('t-'+t.id)}${t.n}</span>`:''};
+/* how far each enemy type is open: its lairs in the dungeon, and what the next rarity still needs */
+function typeRows(){const RO=['common','uncommon','rare','epic','legendary'],ids=CAMP.stdPlans.concat(POOL);
+ const rows=Object.keys(Enemies.THEMES).map(th=>{const n=lairsOf(th,9);if(!n)return'';const t=Enemies.THEMES[th],own=ids.map(id=>PLANS[id]).filter(p=>typeOfPlan(p)===th),steps=RO.map((r,i)=>{const p=own.find(p=>p.rarity===r);if(!p)return'';const k=typeLack(p);return`<span class="tstep${k?'':' on'}" style="--rar:${RAR[r].col}" title="${k?k+' more lower '+t.n+' lair'+(k>1?'s':''):'can be dealt'}">${RAR[r].n}${k?` <em>${k} more</em>`:''}</span>`}).join('');
+  return`<div class=trow2><span class=theme style="--th:${t.col}">${ic('t-'+th)}${t.n}</span>${steps}</div>`}).join('');
+ return`<div class=tunlock><b>Rarer creatures</b><p>Lairs of one type open that type's rarer ones: 1 lower lair for uncommon, 2 for rare, 3 for epic, 4 for legendary. Every common or uncommon lair also makes all rare cards likelier.</p>${rows}</div>`}
 const abilityOf=p=>p.type==='lair'?Enemies.kindInfo(p.k).about:'';
 function planDetail(p,i){
  const R=RAR[p.rarity||'common'],best=bestRoom(p,i),sp=p.type==='lair'&&lairSpec(p);
- const eff=sp?`${sp.hp} HP · ${sp.atk} attack each<br><span class=pack>${packText(p,i,best)}</span>${abilityOf(p)?`<br>${abilityOf(p)}`:''}`:p.desc;
+ const eff=sp?`${sp.hp} HP · ${sp.atk} attack each<br><span class=pack>${packText(p,i,best)}</span>${abilityOf(p)?`<br>${abilityOf(p)}`:''}${p.element?`<br>${Enemies.elementText(p.element)}`:''}`:p.desc;
  const req=planRows(p,i).map(q=>`<small class="rq ${q.ok?'ok':'no'}">${ic(q.ok?'check':'close')}<span>${q.ic} ${q.txt}</span><em>${q.sp&&q.ok?'':q.cur}</em></small>`).join('');
  return`<div class=pdet style="--rar:${R.col}">${UI.planArt(p)}<div><b>${planName(p)}</b> <small style="color:${R.col}">${{lair:'Lair',buff:'Buff',trap:'Trap',prison:'Prison',relic:'Relic'}[p.type]}${p.rarity&&p.rarity!=='common'?' · '+R.n:''}</small> ${themeTag(p)}<p>${eff}</p>${req}</div></div>`}
 function foesHTML(w){
@@ -104,12 +113,12 @@ function foesHTML(w){
 function setDrawer(open){if(open)closeRoom();$('#drawer').classList.toggle('open',open);$('#dbody').inert=!open;$('#dtab').setAttribute('aria-expanded',open)}
 let tileInfo=false,noteOff='';
 function updateUI(){
- if(selPerk!==null&&!perkTargets(selPerk).length)selPerk=null;
+ if(selPerk!==null&&!perkTargets(selPerk).length)selPerk=null;if(selAnchor!==null&&(selPlan!==null||selPerk!==null||!canMove(selAnchor)))selAnchor=null;
  const a=G.an,L=G.L;let h='';
  G.plans.forEach((p,i)=>{if(!planPlaced(i))h+=planCard(p,i)}); // the offer: built plans leave the list (tap their room on the map to inspect them)
  if($('#contract').dataset.h!==h){ // rebuilt only when it changed, so the cards do not deal themselves again on every tap
   const c=$('#contract'),key=G.run.round+':'+G.plans.map((p,i)=>planPlaced(i)?'':p.id).join();c.dataset.h=h;c.innerHTML=h;if(c.dataset.key===key)c.querySelectorAll('.plan').forEach(e=>{e.style.animationDuration='.01s,1.9s'});c.dataset.key=key}
- $('#dbody').innerHTML=G.plans.map((p,i)=>planPlaced(i)?'':planDetail(p,i)).join('');
+ $('#dbody').innerHTML=G.plans.map((p,i)=>planPlaced(i)?'':planDetail(p,i)).join('')+typeRows();
  $('#foes').innerHTML=foesHTML(L.wave);
  if(invading){setDrawer(false);$('#foes').hidden=true}
  UI.save();
@@ -124,6 +133,7 @@ function updateUI(){
  if(G.recalled.length){t='<span class=no>'+G.recalled.join(', ')+' lost its room. The offer it came from is back.</span><br>'+t;G.recalled=[]}
  if(G.perkLost&&G.perkLost.length){t='<span style="color:var(--gold)"> '+G.perkLost.join(', ')+' went back to your perk cards.</span><br>'+t;G.perkLost=[]}
  if(selPlan!==null)t='<span class=yes>Choose a highlighted room for '+planName(G.plans[selPlan])+'. Tap the card again to cancel.</span>';
+ if(selAnchor!==null){const p=G.plans[selAnchor];t='<span class=yes>'+(p.anchor==='relic'?'Tap the relic that becomes the phylactery':'Tap a lit tile for the coffin, the farther away the better')+'. Tap anywhere else to leave it where it is.</span>'}
  if(selPerk!==null)t=''; // the perk bar says it
  if(G.found){const p=PLANS[G.found];t='<span class=yes>You claimed the <b>'+p.name+'</b>: '+p.desc+'</span><br>'+t}
  if(t===noteOff)t='';else noteOff=''; // a note the player tapped away stays away until it changes
@@ -148,7 +158,7 @@ function coach(){
  if(built<4)return tip('grid','Keep growing the room until a plan <b>glows</b>.');
  return''}
 function pickPlan(i){
- if(invading)return;selPerk=null;tileInfo=false;
+ if(invading)return;selPerk=null;selAnchor=null;tileInfo=false;
  if(planPlaced(i)){if(recallPlan(i)){selPlan=null;afterChange()}return}
  if(selPlan===i)selPlan=null;else if(planTargets(i).length)selPlan=i;else{selPlan=null;UI.buzz('no');showBestRoom(i)}
  refreshCursor();updateUI()}
@@ -160,8 +170,8 @@ function showBestRoom(i){
 function targetAt(h){if(selPlan===null||!h)return null;const rid=G.an.roomOf[h.y*G.N+h.x];return planTargets(selPlan).find(t=>t.room===rid)||null}
 /* a composite piece is held by its middle cell: the hovered cell is (about) the centre of the piece */
 function anchor(h){const c=G.cur&&G.cur.comp;return c?{x:h.x-((c.w-1)>>1),y:h.y-((c.h-1)>>1)}:h}
-function canAct(h){if(!h)return false;if(selPerk!==null)return!!perkAt(h);if(selPlan!==null)return!!targetAt(h);if(!G.cur||G.grid[h.y*G.N+h.x])return false;const a=anchor(h),r=previewCur(a.x,a.y);return r.ok&&r.cells.some(c=>c.x===h.x&&c.y===h.y)}
-function doAct(h){if(!h||invading)return;if(selPerk!==null){const t=perkAt(h);if(t&&placePerk(selPerk,t)){selPerk=null;afterChange()}}else if(selPlan!==null){const t=targetAt(h);if(t&&playPlan(selPlan,h.y*G.N+h.x)){selPlan=null;afterChange()}}else doPlace(h)}
+function canAct(h){if(!h)return false;if(selAnchor!==null)return anchorOf(planPlaced(selAnchor)).includes(h.y*G.N+h.x);if(selPerk!==null)return!!perkAt(h);if(selPlan!==null)return!!targetAt(h);if(!G.cur||G.grid[h.y*G.N+h.x])return false;const a=anchor(h),r=previewCur(a.x,a.y);return r.ok&&r.cells.some(c=>c.x===h.x&&c.y===h.y)}
+function doAct(h){if(!h||invading)return;if(selAnchor!==null){const pi=selAnchor;selAnchor=null;moveAnchor(pi,h.y*G.N+h.x);UI.buzz('place');afterChange();return}if(selPerk!==null){const t=perkAt(h);if(t&&placePerk(selPerk,t)){selPerk=null;afterChange()}}else if(selPlan!==null){const t=targetAt(h);if(t&&playPlan(selPlan,h.y*G.N+h.x)){const pi=selPlan;selPlan=null;if(G.plans[pi]&&G.plans[pi].anchor&&canMove(pi))selAnchor=pi;afterChange()}}else doPlace(h)}
 /* why the held tile cannot go somewhere: said only once the player tries, and naming what is in the way */
 function roomInfo(){$('#placehint').innerHTML=''} // moving on clears the last refusal
 const shortName=n=>n.replace(/ \(.*\)/,'').toLowerCase();
@@ -206,6 +216,7 @@ function buildPop(){
   pop.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
    if(a==='x')closeRoom();else if(a==='i'){infoOpen=!infoOpen;buildPop()}
    else if(a==='take'){if(recallPlan(+b.dataset.pi)){selPlan=null;afterChange()}}
+   else if(a==='anchor')pickAnchor(+b.dataset.pi);
    else if(a==='perk'){if(removePerk(+b.dataset.uid)){selPerk=null;afterChange()}}
    else if(a==='plan'){const pi=+b.dataset.pi;closeRoom();pickPlan(pi)}})}
  const r=G.an.rooms[rid],built=roomPlans(rid),two=built.length>1;
@@ -230,6 +241,10 @@ function buildPop(){
   body=can.length?canRow('Can host:'):`<div class=pm><span class=dim>No room plan fits here yet.</span></div>`;
   det=`<p>${Object.keys(MIN).filter(k=>G.plans.some((p,i)=>p.k===k&&!planPlaced(i))).map(k=>{const f=r.fit[k],m=MIN[k];return`<b>${m.name}</b>: `+(f.ok?'<span class=yes>fits</span>':'<span class=no>'+(!f.rect?'needs '+m.w+'×'+m.h+' open space':'needs '+f.lack.map(x=>SN[x]+' ≥'+m.need[x]).join(', '))+'</span>')}).join('<br>')}</p>`}
  else if(can.length)body+=canRow('Can also host:'); // a lair still has room for a trap, and the other way round
+ for(const pl of G.placed){const p=G.plans[pl.pi];if(!p.anchor||pl.at===undefined||G.result)continue;const here=G.an.roomOf[pl.at]===rid,own=built.includes(pl);if(!here&&!own)continue;
+  const what=p.anchor==='relic'?(here?`<b>${PLANS[G.grid[pl.at].relic].name}</b> is the Lich's phylactery: heroes who find it smash it`:`Its phylactery is the <b>${PLANS[G.grid[pl.at].relic].name}</b>`):here?'The <b>Vampire\'s coffin</b> stands here':'Its coffin stands in another room';
+  body+=`<div class="pm panchor"><span>${what}</span>${canMove(pl.pi)?`<button data-a=anchor data-pi=${pl.pi}>${p.anchor==='relic'?'Choose relic':'Move coffin'}</button>`:''}</div>`}
+ if(built.some(pl=>typeOfPlan(G.plans[pl.pi])==='dragons')&&dragonEl())body+=`<div class=pm><span>${Enemies.elementText(dragonEl())}</span></div>`;
  body+=doorPerks(rid).map(c=>perkLine(c,' (on a door)')).join('');
  body+=(G.inv||[]).filter(c=>c.on&&c.on.rc!==undefined&&G.an.roomOf[c.on.rc]===rid).map(c=>perkLine(c,' (on this room)')).join(''); // perks: room cards
  for(const q of G.an.relics)if(q.rid===rid){const x=PLANS[q.id];body+=`<div class=pm><span>${x.icon} <b>${x.name}</b>${q.active?'':' (inactive: no open or door path from the entrance)'}: ${x.desc}</span></div>`}
@@ -320,7 +335,7 @@ function showResult(r){
  if(r.win){
   const inc=r.income||{},nr=run.round+1,nw=waves(nr,run.seed),tiles=inc.tiles||0;UI.confetti();UI.buzz('win');
   ovShow({cls:'win',title:`Round ${run.round} defended!`,sub:why,body:`<div class=bigscore><b>+<span data-count=${r.kept}>${r.kept}</span></b><small>score, ${run.score} in total</small></div>${meter}${stats}
-   <div class=box><h4>Spoils</h4><div class=sum><span>Perk purse</span><b class=purse style="font-size:15px">${ic('coin')} ${run.purse}g</b></div><div class=sum><span>Income (${inc.base}g + ${inc.bonusPct}% bonus${inc.carried?' + '+inc.carried+'g carried':''})</span><b>${inc.total}g</b></div><div class="sum tot"><span>Extra tiles, ${CAMP.tileCost}g each</span><b>${tiles}${inc.leftover?` <span class=dim>(${inc.leftover}g left)</span>`:''}</b></div></div>
+   ${(r.lost||[]).length?`<div class="box warn"><h4>Gone for good</h4>${r.lost.map(l=>`<div class=ln>${ic('info')}<span>${l.why}</span></div>`).join('')}</div>`:''}<div class=box><h4>Spoils</h4><div class=sum><span>Perk purse</span><b class=purse style="font-size:15px">${ic('coin')} ${run.purse}g</b></div><div class=sum><span>Income (${inc.base}g + ${inc.bonusPct}% bonus${inc.carried?' + '+inc.carried+'g carried':''})</span><b>${inc.total}g</b></div><div class="sum tot"><span>Extra tiles, ${CAMP.tileCost}g each</span><b>${tiles}${inc.leftover?` <span class=dim>(${inc.leftover}g left)</span>`:''}</b></div></div>
    <div class="box warn"><h4>Round ${nr} brings</h4>${ic('grid')} ${roundDeck(nr)+tiles} tiles and more room to build${nr>=CAMP.pocketRound?', plus a new pocket of land':''}.<br>${raidHTML(nw)}${(r.vets||[]).length?`<div class=ln>${ic('star')}<span><b>${r.vets.map(v=>v.name).join(', ')}</b> got away and will be back, one level stronger, remembering your dungeon.</span></div>`:''}</div>${faces}`,
    foot:`<button id=o2>View dungeon</button><button id=o1 class=cta>Next round</button>`},{o1:()=>doNextRound(),o2:ovHide});
  }else{
@@ -335,7 +350,8 @@ function showRoundStart(){
  const inc=run.income,gr=run.grew,ls=lootStat();
  if(gr)news+=ln('map',`<b>The dungeon grows</b> on every side, most to the ${side[gr.side]}.${gr.pocket?` A pocket of ${gr.pocket.cells} spaces opens on the ${side[gr.pocket.side]} edge.`:''}`);
  news+=ln('grid',`<b>${G.deck.length+(G.cur?1:0)} tiles</b> to build with${inc&&inc.tiles?`, ${inc.tiles} of them bought`:''}, holding ${lootText(L.lootRange)} of loot.`);
- if(r>1)news+=ln('heart','Your minions are all alive again.');
+ if(r>1)news+=ln('heart',(G.gone||[]).length?'The rest of your minions are alive again.':'Your minions are all alive again.');
+ for(const w of G.gone||[])news+=ln('info',w);
  h+=`<div class=box>${news}</div>`;
  if(G.relicSite){const p=PLANS[G.relicSite.relic];h+=`<div class=box><h4>A relic has surfaced: ${p.name}</h4>${p.desc} Connect the entrance to its tile (open floor or doors) to claim it.</div>`}
  /* ---- heroes: levels ---- returning veterans */
@@ -367,12 +383,10 @@ const wait=ms=>new Promise(res=>setTimeout(res,ms));
 const cellC=i=>({x:i%G.N+.5,z:((i/G.N)|0)+.5});
 const cellAt=p=>Math.min(G.N-1,Math.max(0,Math.floor(p.z)))*G.N+Math.min(G.N-1,Math.max(0,Math.floor(p.x)));
 // where each minion stands in its lair: a free spot of the prop layout (local x along the rect's long side), [lx,lz,lift]
-const LAIR_SPOT={skeleton:[.04,-.06,0],goblin:[-.12,.08,.13],ogre:[-.55,.9,0],troll:[.05,.98,0],dragon:[0,.05,.2]};
+const LAIR_SPOT={skeleton:[.04,-.06,0],goblin:[-.12,.08,.13],ogre:[-.55,.9,0],troll:[.05,.98,0],dragon:[0,.05,.2],drake:[0,0,.03],egg:[0,0,.05],gravecaller:[.1,.72,0],vampire:[.1,.85,0],lich:[0,0,0]};
 function lairSpot(pl,k){const r=pl.rect,s=LAIR_SPOT[k]||[0,0,0],cx=r.x+r.w/2,cz=r.y+r.h/2;return r.h>r.w?{x:cx+s[1],z:cz-s[0],y:s[2]}:{x:cx+s[0],z:cz+s[1],y:s[2]}}
 function multiSpots(pl,n){const r=pl.rect,cells=[];for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++)cells.push([x+.5,y+.5]);
  return Array.from({length:n},(_,i)=>{const c=cells[Math.floor(i*cells.length/n)%cells.length],lap=Math.floor(i*cells.length/n/cells.length);return{x:c[0]+(lap?.22:0)+(((i*37)%7)-3)*.03,z:c[1]+(lap?-.18:0)+(((i*53)%7)-3)*.03,y:0}})}
-/* imps and drakes are their own creatures, not just goblins and dragons: recolour and resize them */
-const MINION_DRESS={/* enemies: imp_nest no longer tints goblins, the imp has its own model */drake_roost:['#3ac07a',.6,.72],elder_dragon:['#ffc23a',.45,1.15]};
 /* ---- enemies: status event look (float text, colour, burst, feed line: # = unit, $ = seconds) ---- */
 const ST_FX={stun:['💫 stunned','#ffe07a','magic'],slow:['🐌 slowed','#9ad0ff'],web:['🕸 webbed','#e8e8f0','hit','🕸 # is caught in a web ($ s at half speed)'],burn:['🔥 burning','#ff8a3a','fire'],
  knock:['💥 knocked back','#ffb060','dust'],grab:['📦 grabbed','#ffb060','hit','📦 The mimic clamps onto #'],stone:['🗿 stone','#c8c8d8','magic','🗿 # is <b>turned to stone</b> for $ s'],
@@ -380,11 +394,12 @@ const ST_FX={stun:['💫 stunned','#ffe07a','magic'],slow:['🐌 slowed','#9ad0f
  engulf:['🧊 engulfed','#8aff9a','magic','🧊 # is <b>engulfed</b>'],squeeze:['🗜 squeezed','#ff9a6a']};
 Object.assign(ST_FX,{/* perks batch A */trip:['🧵 tripped','#ffe07a','dust','🧵 # trips over a <b>wire</b> ($ s)'],slip:['🛢 slipped','#c8b070','dust'],dazzle:['✨ dazzled','#fff2a0','magic','✨ # stands <b>dazzled</b> by the dragon\'s scales ($ s)']});
 ST_FX.petrify=['🗿 petrified','#d8d4c8','dust','🗿 # is <b>turned to stone</b>: only a healer can bring them back'];ST_FX.snap=['🦷 held fast','#ffb060','hit','🦷 Jaws <b>lock</b> onto #: held on the spot until the beast dies'];
+Object.assign(ST_FX,{scream:['😱 stunned','#b8ffe8','magic'],chill:['❄️ chilled','#a8e8ff','magic'],cloud:['🌑 blinded','#a080e0','magic'],venom:['🧪 poisoned','#9aff5a','magic']}); // Draconic elements, the Banshee
 ST_FX.sleep=['💤 asleep','#b8a8ff','magic','💤 # <b>falls asleep</b> ($ s)']; // perks batch B: Plush Beds nap, the Ancient Wyrm's first 30 s
 ST_FX.hush=['🤫 hushed','#b8b0ff','magic','🤫 # is <b>hushed</b>: no magic in this room'];ST_FX.dark=['🌑 in the dark','#8890b0']; // perks batch C: Hush Ward, Snuffed Candles
 const DRIP_Y=.62; // Murk Drips cling under the beam of their lair until they fall
 const dripSpots=(q,n)=>Array.from({length:n},(_,i)=>{const k=(i+.5)/n-.5,h=q.w>=q.h;return{x:q.x+q.w/2+(h?k*q.w*.85:0),z:q.y+q.h/2+(h?0:k*q.h*.85),y:DRIP_Y}});
-function dressMinion(a,p){const d=p&&MINION_DRESS[p.id];if(d){a.tint(d[0],d[1]);a.group.scale.multiplyScalar(d[2])}}
+function dressMinion(a,p){if(p)Enemies.dress(a,p,dragonEl())} // the dragon's element colours it and its followers
 /* the Lich (Soul Scepter) and the Titan (Titan Heart) stand out: recoloured and bigger. f = {lich,titan} */
 function dressPerks(a,f){const grow=k=>{a.group.scale.multiplyScalar(k);a.height*=k;a.radius*=k};
  if(f.lich){a.tint('#7a2cff',.75);grow(1.4)}if(f.titan){a.tint('#ff2f5a',.45);grow(1.55)}
@@ -393,7 +408,7 @@ function dressPerks(a,f){const grow=k=>{a.group.scale.multiplyScalar(k);a.height
 function wander(ms){
  if(invading||!G||!G.an)return;
  for(const a of minionActs){
-  if(!a.alive||a.path||!a.pl||a.kind==='drip')continue;
+  if(!a.alive||a.path||!a.pl||a.kind==='drip'||a.kind==='egg')continue;
   if(!a.nextWalk){a.nextWalk=ms+500+Math.random()*3500;continue}
   if(ms<a.nextWalk)continue;
   a.nextWalk=0;
@@ -409,7 +424,7 @@ function wander(ms){
 function syncActors(){
  if(invading||typeof Actors==='undefined'||!R3.setActors)return;
  const specOf=pl=>{const p=G.plans[pl.pi],rid=G.an.roomOf[pl.rect.y*G.N+pl.rect.x],rm=G.an.rooms[rid];return lairSpec(p,rm?rm.open:undefined)};
- const sig=G.N+'#'+G.placed.map(pl=>pl.pi+':'+pl.rect.x+','+pl.rect.y+','+pl.rect.w+','+pl.rect.h+(G.plans[pl.pi].type==='lair'?'/'+specOf(pl).n+'/'+perkIds(pl).join('.'):'')).join('|');
+ const sig=G.N+'#'+(dragonEl()||'')+'#'+G.placed.map(pl=>pl.pi+':'+G.plans[pl.pi].id+','+pl.rect.x+','+pl.rect.y+','+pl.rect.w+','+pl.rect.h+(G.plans[pl.pi].type==='lair'?'/'+specOf(pl).n+'/'+perkIds(pl).join('.'):'')).join('|');
  if(sig===actSig&&!heroActs.length)return;
  actSig=sig;heroActs=[];minionActs=[];R3.propReset();
  for(const pl of G.placed){const p=G.plans[pl.pi];if(p.type!=='lair')continue;
@@ -425,7 +440,7 @@ function cellPath(a,b,secret){
    const e=t.e[d],f=nt.e[(d+2)%4];if(!(e===0||(e==='door'&&f==='door')||(secret&&(e==='secret'||f==='secret'))))continue;prev.set(k,i);q.push(k)}}
  if(!prev.has(b))return[a,b];const p=[];for(let i=b;i!==-1;i=prev.get(i))p.unshift(i);return p}
 async function sendInvaders(){
- if(invading)return;selPlan=null;selPerk=null;closeInventory();
+ if(invading)return;selPlan=null;selPerk=null;selAnchor=null;closeInventory();
  $('#placehint').innerHTML='';UI.save(true);UI.store.set('tut','done');const r=invade();
   invading=true;UI.banner('The raid begins',cap(G.L.wave.name),'',1700);UI.buzz('big');beacon();closeRoom();updateUI();refreshCursor();R3.resetView();
  const id=++invId;
@@ -568,8 +583,14 @@ function playInvasion(r,id){
    R3.addActor(a)}
   else if(a.path)a.walkPath([],{});
   a.isMinion=u.side==='m';a.place(u.x,u.z,u.yaw||0);a.y0=Actors.FY;if(u.hid&&u.k==='drip')a.place(u.x,u.z,u.yaw||0,DRIP_Y);if(u.mech&&u.mech.heads)a.headN=u.ab.heads;a.group.visible=true;
-  if(u.side==='h')barFor(a,{hero:true,icon:ic((FAM[u.k]||{f:'warrior'}).f)+(u.lvl||''),col:PARTY_COL[(u.party||0)%4]}) /* ---- heroes: levels ---- level next to the class icon */;else if(u.side==='m'&&!u.hid)barFor(a);
+  if(u.side==='h')barFor(a,{hero:true,icon:ic((FAM[u.k]||{f:'warrior'}).f)+(u.lvl||''),col:PARTY_COL[(u.party||0)%4]}) /* ---- heroes: levels ---- level next to the class icon */;else if(u.side==='m'&&(!u.hid||!HIDES(u)))barFor(a);
   return a};
+ const HIDES=u=>!!(u.mech&&(u.mech.hide||u.mech.coffin||u.mech.phyl)),LURKS=u=>u.hid&&u.mech&&(u.mech.coffin||u.mech.phyl); // LURKS: inside a coffin or a phylactery, nothing to see
+ const feeds=raid.units.some(u=>u.k==='ghoul'); // corpses stay on the floor while a Ghoul may want them
+ /* the Vampire on the wing: a handful of bats around the point where he is */
+ const flock=(v,u)=>{const on=u.alive&&u.ab&&u.ab.st==='bats';if(on&&!v.bats&&!F){v.bats=[0,1,2,3,4].map(i=>{const b=Actors.create('bat');b.place(u.x,u.z,0);R3.addActor(b);return b})}
+  if(v.bats&&!on){for(const b of v.bats)b.done=true;v.bats=null}if(v.bats)v.bats.forEach((b,i)=>{const p=v.a.group.position,q=b.group.position,an=simT*4+i*1.257,x=p.x+Math.cos(an)*.2,z=p.z+Math.sin(an*1.3)*.2;b.forceWalk=true;b.yawT=Math.atan2(x-q.x,z-q.z);q.x=x;q.z=z})};
+ const lids=()=>{for(const u of raid.units){if(!u.mech||!u.mech.coffin||!u.ab||!u.ab.mark)continue;const k=u.ab.mark,l=propPart(R3.propAt(Math.floor(k.x),Math.floor(k.z),'coffin'),'lid');if(l)l.rotation.x+=((u.ab.st==='rest'&&u.alive?0:-1.9)-l.rotation.x)*.12}};
  const retire=v=>{if(!v.a)return;dropBar(v.a);v.a.done=true;v.a=null};
  for(const u of raid.units)if(u.side==='m'&&!u.risen&&u.alive){const a=takePool(u);if(a)V.set(u.id,{u,a:mkActor(u,a),hp:-1,carry:-1})}
  for(const a of pool)if(a){a.group.visible=false;a.done=true} // preview bodies the raid has no minion for
@@ -634,10 +655,10 @@ function playInvasion(r,id){
    if(u.alive){const mv=u.anim==='walk';a.forceWalk=mv;
     if(mv&&dx*dx+dz*dz>1e-8)a.yawT=Math.atan2(dx,dz);else if(a.one!=='attack'){if(u.face)a.face(u.face.x,u.face.z);else if(typeof u.yaw==='number')a.yawT=u.yaw}}
    else{a.forceWalk=false;if(a.alive){a.die();setBar(a,0);a.setCarry(0)}}
-   if(!a.gone)a.group.visible=!!u.visible||!!u.hid||!a.alive;a.awake=!u.hid;const st=!!(u.fx&&u.fx.stone);if(st!==!!a.stone&&a.petrify&&(st||u.alive))a.petrify(st); /* enemies: the mimic sits there as a closed chest while hidden */
+   if(!a.gone)a.group.visible=(!!u.visible||!!u.hid||!a.alive)&&!LURKS(u);a.awake=!u.hid;if(u.mech&&u.mech.coffin)flock(v,u);const st=!!(u.fx&&u.fx.stone);if(st!==!!a.stone&&a.petrify&&(st||u.alive))a.petrify(st); /* enemies: the mimic sits there as a closed chest while hidden */
    if(u.hp!==v.hp||(u.carry||0)!==v.carry){v.hp=u.hp;const c=u.side==='h'?Math.round(u.carry||0):0;if(c!==v.carry&&u.side==='h')a.setCarry(c);v.carry=c;setBar(a,u.alive?u.hp/u.max:0)}}
   for(const o of LV.values()){const l=o.l;if(l.hp!==o.hp){o.hp=l.hp;setBar(o,l.hp/(l.max||1),Math.max(0,Math.round(l.hp))+'')}}
-  syncPiles();
+  syncPiles();lids();
   darkSrc=raid.units.filter(u=>u.mech&&u.mech.snuff&&u.alive&&u.visible&&!u.gone&&u.room>=0).map(u=>{const v=V.get(u.id),p=v&&v.a?v.a.group.position:u;return{key:u.room,x:p.x,z:p.z,cells:A.rooms[u.room].cells,k:1}});
   // camera: the fight if there is one, otherwise the heroes on the move
   const fight=[],moving=[];
@@ -681,14 +702,14 @@ function playInvasion(r,id){
    tween(1400,fin);for(let i=0;i<5;i++)tween(i*260+1,k=>{if(k>=1)puff(i%2?'fire':'dust',o.group.position.x+(Math.random()-.5)*.6,.3,o.group.position.z+(Math.random()-.5)*.6,1.6)});
    tween(2200,k=>{if(k>=1)o.gone=true});break}
   case'heal':{const ta=actorOf(e.target);if(!ta)break;num(ta,'+'+Math.round(e.amount),'#7dff9a');const p=ta.group.position;puff('magic',p.x,.3,p.z,.7);break}
-  case'die':{const v=V.get(e.who);if(v&&v.a&&v.a.alive){if(!F&&u&&u.side==='h'){const p=v.a.group.position;R3.shake(.08);UI.buzz('hit');if(u.carry>0||v.carry>0)Look.VFX.coins(p.x,.35,p.z,16);R3.addActor(Look.ring(p.x,.1,p.z,.55,'#9ad0ff',.5))}v.a.die();setBar(v.a,0);v.a.setCarry(0)}
+  case'die':{const v=V.get(e.who);if(v&&v.a&&v.a.alive){if(!F&&u&&u.side==='h'){const p=v.a.group.position;R3.shake(.08);UI.buzz('hit');if(u.carry>0||v.carry>0)Look.VFX.coins(p.x,.35,p.z,16);R3.addActor(Look.ring(p.x,.1,p.z,.55,'#9ad0ff',.5))}if(feeds&&u&&MIN[u.k]?MIN[u.k].type!=='undead':feeds)v.a.lie=true;v.a.die();setBar(v.a,0);v.a.setCarry(0)}
    if(u&&u.side==='h')log('☠ '+NM(u)+' <span class=d>falls</span>'+(e.why==='trap'?' to a trap':e.why==='poison'?' to poison':e.why==='stone'?', left behind as a statue':''),'sys');
    else if(u)log('☠ '+NM(u)+' is slain','sys');poisoned.delete(e.who);hud(true);break}
   case'poison':{num(a,'🧪-'+Math.round(e.dmg),'#9aff5a');if(!e.left)poisoned.delete(e.who);break}
   case'revive':{if(a){const p=a.group.position;puff('magic',p.x,.3,p.z,1.6)}say(a,'Not yet!',1800,'bad');log('📿 '+NM(u)+' <b>gets back up</b>','mm');break}
   case'respawn':{const p=u?{x:u.x,z:u.z}:null;if(p)puff('magic',p.x,.3,p.z,1.4);if(u)risen.add(u.id);log('✨ '+NM(u)+' respawns at its lair','mm');break}
   case'rise':{const h=byId(e.hero),p=e.x!=null?{x:e.x,z:e.z}:u?{x:u.x,z:u.z}:null;if(p)puff('magic',p.x,.3,p.z,1.5);if(u)risen.add(u.id);
-   log('💀 The Bone Chalice raises '+(h?NM(h):'a hero')+' as your skeleton','mm');break}
+   log('💀 '+(e.pact?'The Grave Pact':'The Bone Chalice')+' raises '+(h?NM(h):'a hero')+' as your skeleton','mm');break}
   case'squadWiped':log('💀 <b>'+cap(((I.parties||[])[e.party]||{}).name||'The party')+'</b> is wiped out','sys');break;
   case'loot':{if(!a)break;if(!F&&a.alive){const q=pileOf(e.room);if(q&&u&&u.anim!=='walk')a.face(q.x,q.z)}
    if(!F&&(lootT[e.who]===undefined||simT-lootT[e.who]>1.2)){lootT[e.who]=simT;const q=e.sx!=null?{x:e.sx,z:e.sz,k:e.sk}:pileOf(e.room);if(q){puff('hit',q.x,.2,q.z,.8);flyLoot(a,q)}}break}
@@ -748,8 +769,8 @@ function playInvasion(r,id){
   case'status':{if(!a)break;const L=ST_FX[e.k];if(!L)break;const p=a.group.position;if(every('st'+e.who+e.k,1.5))num(a,L[0],L[1]);
    if(L[2])puff(L[2],p.x,.35,p.z,1);if(L[3]&&every('stl'+e.who+e.k,3))log(L[3].replace('#',NM(u)).replace('$',e.dur),'mm');break}
   case'burn':if(a){hitT[e.who]=simT;num(a,'🔥-'+Math.round(e.dmg),'#ff8a3a')}break;
-  case'drain':num(a,'+'+Math.round(e.amount),'#ff4a6a');if(a&&every('dr'+e.who,4))log('🩸 '+NM(u)+' <b>drinks</b> '+Math.round(e.amount)+' HP','mm');break;
-  case'absorb':log('🧊 '+NM(u)+' dissolves <b>'+Math.round(e.amount)+'g</b> out of '+NM(byId(e.target))+'\'s bag','mm');break;
+  case'drain':num(a,'+'+Math.round(e.amount),e.why==='leech'?'#ff4a6a':'#7dff9a');if(a&&e.why==='leech'&&every('dr'+e.who,4))log('🩸 '+NM(u)+' <b>drinks</b> '+Math.round(e.amount)+' HP','mm');break;
+  case'absorb':if(e.gold){num(actorOf(e.target),'🪙 -'+Math.round(e.amount),'#ffd040');if(a){const p=actorOf(e.target);if(p&&!F)Look.VFX.coins(p.group.position.x,.35,p.group.position.z,6)}break}log('🧊 '+NM(u)+' dissolves <b>'+Math.round(e.amount)+'g</b> out of '+NM(byId(e.target))+'\'s bag','mm');break;
   case'reveal':if(a){a.awake=true;if(fx.bars&&!fx.bars.has(a))barFor(a);const p=a.group.position;if(u&&u.k==='drip'){a.y0=Actors.FY;puff('magic',p.x,.4,p.z,1.2);break}puff('dust',p.x,.3,p.z,1.4);say(a,'SURPRISE!',1800,'bad')}if(u&&u.k==='drip')break;log('📦 The treasure chest was a <b>'+(u?u.name:'Mimic')+'</b>!','mm');break;
   case'perkC':{const s=typeof PerkFxC!=='undefined'?PerkFxC.feed(e,id=>NM(byId(id))):'';if(s)log(s,'mm');break} /* perks batch C (perkfx-c.js) */
   case'perkB':{const s=typeof PerkFxB!=='undefined'?PerkFxB.feed(e,id=>NM(byId(id))):'';if(s)log(s,'mm'); /* perks batch B (perkfx-b.js) */
@@ -759,7 +780,23 @@ function playInvasion(r,id){
   case'summon':for(const id of ids(e.units)){const x=byId(id);if(x)puff('magic',x.x,.4,x.z,1)}{const n=ids(e.units).length,what=n+' '+minName(e.k,n).toLowerCase();
    if(e.why==='split'){if(a&&!F){const p=a.group.position;R3.addActor(Look.ring(p.x,.1,p.z,1,'#5af0d8',.5))}log('🫧 '+NM(u)+' <b>splits</b> into '+what,'mm')}
    else if(e.why==='crew'){if(a&&!F){const p=a.group.position;for(let i=0;i<4;i++)puff(i%2?'fire':'dust',p.x+(Math.random()-.5)*.7,.3,p.z+(Math.random()-.5)*.7,1.7);R3.shake(.2)}log('🛞 '+NM(u)+' <b>falls apart</b>: '+what+' tumble out','mm')}
+   else if(e.why==='raise'){if(every('ra'+e.who,8))log('⚰️ '+NM(u)+' <b>raises</b> a skeleton','mm')}
    else{say(a,'Children of the night!',2200,'bad');log('🦇 '+NM(u)+' calls '+what,'mm')}}break;
+  /* ---- Draconic and Undead ---- */
+  case'scream':if(!F&&a){const p=a.group.position;for(let i=0;i<3;i++)tween(i*140+1,k=>{if(k>=1)R3.addActor(Look.ring(p.x,.2+i*.12,p.z,e.r*(.5+i*.25),'#a8ffe8',.7))});R3.shake(.08)}say(a,'AAAIIIEEE!',1500,'bad');log('😱 '+NM(u)+' <b>screams</b> down the hallway: '+ids(e.heroes).map(i=>NM(byId(i))).join(', ')+' freeze','mm');break;
+  case'eat':if(a&&!F){a.face(e.x,e.z);a.interact('poke',(e.dur||1.5)*1000);puff('hit',e.x,.15,e.z,.8)}log('🍖 '+NM(u)+' <b>eats</b> what is left of '+NM(byId(e.target)),'mm');break;
+  case'eaten':{const v=V.get(e.target);if(v&&v.a)v.a.lie=false;break}
+  case'bats':if(a){dropBar(a);const p=a.group.position;puff('dust',p.x,.4,p.z,1.4);if(!F)Look.VFX.magic(p.x,.4,p.z,1.4,'#8a1a3a')}log('🦇 '+NM(u)+' turns into <b>bats</b> and flees to the coffin','mm');break;
+  case'coffin':if(e.state==='rise'){if(a){if(!fx.bars.has(a))barFor(a);const v=V.get(e.who);if(v)v.hp=-1;a.group.visible=true;if(!F)a.rise();say(a,'Who dares wake me?',2200,'bad')}puff('magic',e.x,.4,e.z,1.6);log('⚰️ '+NM(u)+' <b>rises</b> from the coffin','mm')}else{puff('dust',e.x,.35,e.z,1.2);log('⚰️ '+NM(u)+' rests in the coffin, healing','mm')}break;
+  case'smash':{const v=V.get(e.who[0]);for(const id of e.who){const x=actorOf(id);if(x&&!F&&x.alive&&x.one!=='attack'){x.face(e.x,e.z);x.attack(null)}}puff('dust',e.x+(Math.random()-.5)*.3,.35,e.z+(Math.random()-.5)*.3,1.2);if(!F)R3.floatText(e.x,.9,e.z,'-'+Math.round(e.dmg),'#ffd23a',18);
+   if(every('sm'+e.what,2.5))log('🔨 The heroes smash the <b class=m>'+(e.what==='coffin'?'Vampire\'s coffin':'Lich\'s phylactery')+'</b> ('+e.hp+'/'+e.max+')','hh');break}
+  case'staked':puff('fire',e.x,.4,e.z,1.8);if(!F){R3.shake(.2);UI.buzz('big')}log('⚰️ The heroes break the coffin open: '+NM(u)+' is <b>finished</b>','sys');break;
+  case'phylBroken':{for(const n of['phylactery','relic']){const pr=R3.propAt(Math.floor(e.x),Math.floor(e.z),n);if(pr){const fin=k=>{pr.scale.y=1-.85*k;pr.rotation.z=.2*k};if(F)fin(1);else tween(900,fin)}}puff('magic',e.x,.5,e.z,2.4);if(!F){Look.VFX.magic(e.x,.5,e.z,2.4,'#9a5aff');R3.shake(.3);UI.buzz('big');R3.hurt()}log('💜 The <b>phylactery shatters</b>. The Lich and its relic are lost for good','sys');break}
+  case'lich':if(e.state==='come'){if(a){if(!fx.bars.has(a))barFor(a);const v=V.get(e.who);if(v)v.hp=-1;if(!F){a.rise();Look.VFX.magic(e.x,.5,e.z,2,'#9a5aff');R3.addActor(Look.ring(e.x,.1,e.z,.9,'#9a5aff',.8))}say(a,e.n?'Death is a door.':'You trespass among the dead.',2200,'bad')}log('☠️ '+NM(u)+' '+(e.n?'<b>returns</b> at '+(100-10*e.n)+'% strength':'<b>appears</b>'),'mm')}
+   else{if(a){dropBar(a);if(!F)Look.VFX.soul(e.x,.3,e.z,'#b07aff')}log('☠️ '+NM(u)+' falls, and its soul flies back to the <b>phylactery</b>','mm')}break;
+  case'eggBroken':{const o=u&&LV.get(u.lair);if(o){o.alive=false;dropBar(o);o.gone=true}}puff('hit',e.x,.3,e.z,1.6);if(!F){Look.VFX.magic(e.x,.3,e.z,1.6,'#dcebff');R3.hurt()}log('🥚 The heroes break a <b>Silverblood Egg</b>. It is gone for good','sys');break;
+  case'blood':if(a){num(a,'🩸 the blood!','#e6f2ff');const p=a.group.position;if(!F){Look.VFX.sparkle(p.x,.3,p.z,'#e6f2ff',22,.3);a.tint('#dfe8f6',.4);const e2=Enemies.ELEMENTS[u.el];if(e2)a.elCol=e2.col}say(a,'It is mine!',1800,'bad')}log('🩸 '+NM(u)+' has <b>earned the silver blood</b>','mm');break;
+  case'mend':{const ta=actorOf(e.target);if(ta&&!F){const p=ta.group.position;Look.VFX.sparkle(p.x,.25,p.z,'#dcebff',14,.25)}if(every('md'+e.who,8))log('🩸 '+NM(u)+' heals '+NM(byId(e.target))+' with its blood','mm');break}
   case'rage':if(a){num(a,'😡 enraged','#ff7a4a');const p=a.group.position;puff('hit',p.x,.5,p.z,1.6);if(!F)a.tint('#ff3a1a',.22)}log('🐻 '+NM(u)+' is <b>enraged</b>: 1.5× damage, and only magic can hurt it','mm');break;
   case'ooze':if(!F){for(let i=0;i<9;i++){const an=i*.698,r=e.r*(.25+.6*((i*37%10)/10));puff('magic',e.x+Math.cos(an)*r*.5,.12,e.z+Math.sin(an)*r*.5,.5)}R3.addActor(Look.ring(e.x,.1,e.z,e.r,'#2f7a12',.8));Look.VFX.magic(e.x,.2,e.z,1.6,'#8ae04a')}
    if(ids(e.heroes).length&&every('ooze',2))log('🟢 '+NM(u)+' <b>bursts</b>: '+ids(e.heroes).map(i=>NM(byId(i))).join(', ')+' wade through the muck','mm');break;
@@ -805,7 +842,7 @@ function playInvasion(r,id){
  })}
 function tokens(){
  // placed room plans are drawn as 3D props filling their rect (small emoji label on top)
- R3.setProps(G.placed.map(pl=>{const p=G.plans[pl.pi];return{plan:p.id==='boulder'&&R3.hasProp('boulder_jewel')&&perkIds(pl).includes('perk_double_idol')?'boulder_jewel'/* perks batch B: Jeweled Monkey */:R3.hasProp(p.id)?p.id:p.look||p.id,icon:planIcon(p),x:pl.rect.x,y:pl.rect.y,w:pl.rect.w,h:pl.rect.h,side:pl.rect.side,dir:pl.rect.dir}}).concat(G.an.relics.map(q=>({plan:'relic',icon:PLANS[q.id].icon,x:q.cell%G.N,y:(q.cell/G.N)|0,w:1,h:1}))));
+ R3.setProps(G.placed.map(pl=>{const p=G.plans[pl.pi];return{plan:p.id==='boulder'&&R3.hasProp('boulder_jewel')&&perkIds(pl).includes('perk_double_idol')?'boulder_jewel'/* perks batch B: Jeweled Monkey */:R3.hasProp(p.id)?p.id:p.look||p.id,icon:planIcon(p),x:pl.rect.x,y:pl.rect.y,w:pl.rect.w,h:pl.rect.h,side:pl.rect.side,dir:pl.rect.dir}}).concat(G.an.relics.map(q=>({plan:'relic',icon:PLANS[q.id].icon,x:q.cell%G.N,y:(q.cell/G.N)|0,w:1,h:1}))).concat(G.placed.filter(q=>q.at!==undefined&&G.plans[q.pi].anchor).map(q=>({plan:G.plans[q.pi].anchor==='relic'?'phylactery':'coffin',icon:'',x:q.at%G.N,y:(q.at/G.N)|0,w:1,h:1}))));
  boardTokens(true);
  syncActors();
 }
@@ -816,6 +853,7 @@ function routeOverlay(){
 }
 function refreshCursor(){
  boardTokens();
+ if(selAnchor!==null&&canMove(selAnchor)){R3.setCursor(null);const c=anchorOf(planPlaced(selAnchor)),i=hover?hover.y*G.N+hover.x:-1;R3.setHighlight(c.includes(i)?[i]:c);return}
  if(selPerk!==null){R3.setCursor(null);const t=perkAt(hover);R3.setHighlight(t?t.cells:perkTargets(selPerk).flatMap(x=>x.cells||[]));return}
  if(selPlan!==null){R3.setCursor(null);const tg=planTargets(selPlan),t=targetAt(hover);
   R3.setHighlight(t?G.an.rooms[t.room].cells:tg.flatMap(x=>G.an.rooms[x.room].cells));return}
@@ -832,7 +870,7 @@ function afterChange(){tileInfo=false;refresh()}
 /* the newest relic tile your dungeon has not reached yet */
 function lostRelic(){const l=G.an.relics.filter(r=>!r.active),s=G.relicSite;return(s&&l.find(r=>r.cell===s.y*G.N+s.x))||l[0]||null}
 function beacon(){const r=lostRelic();R3.setBeacon(r&&!G.result&&!invading?{x:r.cell%G.N,y:(r.cell/G.N)|0}:null)}
-function resetUI(){fxEnd();closeInventory();openedLocks.clear();selPerk=null;selRoomCell=-1;selPlan=null;invading=false;heroTok=null;hover=null;invId++;actSig='';minionActs=[];heroActs=[];closeRoom();ovHide()}
+function resetUI(){fxEnd();closeInventory();openedLocks.clear();selPerk=null;selAnchor=null;selRoomCell=-1;selPlan=null;invading=false;heroTok=null;hover=null;invId++;actSig='';minionActs=[];heroActs=[];closeRoom();ovHide()}
 function startRun(seed){resetUI();R3.resetView();runSeed=seed||runSeed;newRun(runSeed);Look.theme.cur=Look.themeOf(1);R3.newBoard();R3.intro();refresh();showRoundStart()}
 function newRunNow(){UI.dropRun();startRun(randomSeed())}
 function randomSeed(){return 1+Math.floor(Math.random()*1e6)} // every run shuffles differently (?seed=N replays one)
@@ -843,7 +881,7 @@ function doNextRound(){
  if(G.N!==oldN)R3.growBoard(oldN,off.dx,off.dy);else{R3.newBoard();R3.resetView()}
  refresh();UI.save(false);showShop()}
 function mainAction(){if(invading)return;if(shopPending()){showShop();return}if(G.result){if(G.result.win)doNextRound();else newRunNow()}else sendInvaders()}
-function undo(){if(invading)return;if(G.result){UI.buzz('no');return}if(undoMove()){selPlan=null;selPerk=null;ovHide();afterChange()}}
+function undo(){if(invading)return;if(G.result){UI.buzz('no');return}if(undoMove()){selPlan=null;selPerk=null;selAnchor=null;ovHide();afterChange()}}
 let quiet=new Set(); // cells just built on: no ghost there until the pointer has left them
 function doPlace(c){if(!c)return;const a=anchor(c),cells=previewCur(a.x,a.y).cells;if(!placeCur(a.x,a.y))return;quiet=new Set(cells.map(q=>q.y*G.N+q.x));hover=null;UI.buzz('place');afterChange()}
 function doRotate(){if(invading||selPlan!==null||selPerk!==null)return;rotateCur();refreshCursor();updateUI();R3.setCard('cur',G.cur);roomInfo()}
@@ -866,6 +904,7 @@ function tapAt(e,touch){
  const h=R3.pick(e.clientX,e.clientY);
  if(!h){closeRoom();return}
  if(invading)return;
+ if(selAnchor!==null){hover=h;if(canAct(h))doAct(h);else{selAnchor=null;refreshCursor();updateUI()}return} // one tap is enough: the old place was fine too
  if(touch){ // touch: first tap aims the ghost / highlights, second tap on the aimed cell acts
   const was=perkKey(perkAt(hover));perkPt={x:e.clientX,y:e.clientY};
   const again=h&&hover&&h.x===hover.x&&h.y===hover.y;
@@ -936,7 +975,7 @@ addEventListener('keydown',e=>{
  if(!$('#title').hidden)return;if(!$('#help').hidden||!$('#set').hidden){if(k==='escape'){$('#help').hidden=$('#set').hidden=true;modal()}return}
  if($('#overlay').classList.contains('show'))return; // a dialog wants an answer first
  if(k==='r')doRotate();else if(k==='q')R3.turn(-1);else if(k==='e')R3.turn(1);
- else if(k==='x')doDiscard();else if(k==='escape'){if(invading){setSpeed(99);return}if(selRoomCell>=0){closeRoom();return}selPlan=null;selPerk=null;refreshCursor();updateUI()}else if(k==='z')undo();else if(k==='h')toggleRoute();
+ else if(k==='x')doDiscard();else if(k==='escape'){if(invading){setSpeed(99);return}if(selRoomCell>=0){closeRoom();return}selPlan=null;selPerk=null;selAnchor=null;refreshCursor();updateUI()}else if(k==='z')undo();else if(k==='h')toggleRoute();
 });
 function toggleRoute(){showRoute=!showRoute;$('#broute').classList.toggle('on',showRoute);routeOverlay()}
 $('#brot').onclick=doRotate;$('#bdis').onclick=doDiscard;$('#bundo').onclick=undo;

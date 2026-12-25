@@ -40,9 +40,9 @@ function attach(R,api){
     if(has('perk_thorn_skin'))pcOf(m).thorn=K.thorns;
     if(has('perk_shield_wall'))pcOf(m).shield=lr;
     if(has('perk_troll_blood')&&m.k==='troll'){pcOf(m).blood=K.bloodHp;bloods.push(m)}
-    if(has('perk_wing_buffet')&&m.k==='dragon'){pcOf(m).wing=0;wings.push(m)}
+    if(has('perk_wing_buffet')&&(m.k==='dragon'||m.k==='drake')){pcOf(m).wing=0;wings.push(m)}
     if(has('perk_mimic_chest')&&m.k==='mimic')pcOf(m).hungry=true;
-    if(has('perk_ghost_tenant')&&m.k==='ghost'){m.dodge=1;pcOf(m).tenant=true;ghosts.push(m)} // only magic users can hurt it (enemies.js: magic users ignore a ghost's dodge)
+    if(has('perk_ghost_tenant')&&(m.k==='wisp'||m.k==='ghost')){m.dodge=1;pcOf(m).tenant=true;ghosts.push(m)} // only magic users can hurt it (enemies.js: magic users ignore a ghost's dodge)
     if(has('perk_wolf_riders')&&m.k==='goblin'){const p=pcOf(m);p.ride=true;m.look=['#8a6a4a',.45,1.1];m.kf*=K.rideSpeed;m.max=m.hp=r1(m.max*K.rideHp);m.name='Wolf Rider';m.icon='🐺'}
     if(has('perk_reassembly')&&m.k==='skeleton'){pcOf(m).reasm=true;bodies.push(m)}}
    if(has('perk_reassembly')&&mins.some(m=>m.k==='skeleton'))lr.every/=2; // respawn twice as fast

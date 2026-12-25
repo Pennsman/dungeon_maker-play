@@ -554,6 +554,103 @@ Object.assign(KIND,{
  crawler:Q(bCrawler,{h:.75,r:.3,dur:1.2,su:.6,cad:6,bob:.01,look:0,speed:.7,hitFx:'dust',extra:xCrawl}),
  kobold:{build:bKobold,h:.33,r:.08,atk:'stab',dur:.5,su:.5,cad:17,bob:.02,armZ:.22,armLx:-.5,armRx:-.3,hunch:.2,look:.35,speed:1.7,hitFx:'hit',fall:-1,extra:xKob}});
 NEWKINDS.push('slime','gloom','dustdevil','drip','hunter','greatslime','midslime','bear','basilisk','chimera','hydra','snapjaw','sniper','shaman','crawler','kobold')}
+/* ---- Draconic: the people of the silver blood (enemies.js). Devotees have not drunk yet: plain cloth, brown eyes. The others have silver eyes and silvery skin ---- */
+function robed(a,o){ // a person in a floor-length robe
+ const p=rigH(a,{hipY:.17,hipX:.036,headY:.19,shY:.16,shX:.08}),rb=M(a,o.robe),rd=M(a,o.dark),sk=M(a,o.skin),tr=M(a,o.trim,o.metal?{metalness:.5,roughness:.4}:null),ink=M(a,'#120c12'),eye=o.eye?E(a,o.eye,o.glow||2):ink;
+ for(const L of[p.legL,p.legR])add(L,GB,ink,.045,.035,.07,0,-.155,.012);
+ add(p.hips,GTap,rb,.1,.17,.085,0,-.06,0);add(p.hips,GTap,rd,.106,.03,.09,0,-.13,0);add(p.torso,GTap,rb,.078,.17,.062,0,.08,0);add(p.torso,GB,tr,.02,.16,.012,0,.07,.056,.08);add(p.torso,GC8,rd,.074,.022,.06,0,.0,0);
+ add(p.head,GIco,sk,.052,.058,.052,0,.045,0);for(const s of[1,-1])add(p.head,GB,eye,.013,.01,.008,s*.02,.05,.047);add(p.head,GB,ink,.02,.005,.006,0,.022,.048);
+ for(const A of[p.armL,p.armR]){add(A,GTap,rb,.034,.13,.036,0,-.065,0);add(A,GTap,rd,.038,.025,.04,0,-.125,0);add(A,GIco,sk,.018,.02,.018,0,-.15,0)}
+ return{p,rb,rd,sk,tr,ink,eye}}
+function hood(a,p,m,d){add(p.head,GSph,m,.066,.066,.062,0,.058,-.014);add(p.head,GCn4,m,.04,.09,.04,0,.095,-.06,-.9);add(p.torso,GC8,d,.082,.03,.066,0,.165,0)}
+function staffOf(a,p,wood,hex,r,h){const g=p.staff=grp(p.armR,0,-.15,0);add(g,GC6,wood,.01,h||.38,.01,0,.05,0);p.orb=orb(a,g,hex,r,0,.05+(h||.38)*.5+.04,0);const gl=glow(a,hex,.26,.6);g.add(gl);gl.position.copy(p.orb.position);p.orbGlow=gl;return g}
+function bDevotee(a){
+ const{p,rb,rd,tr}=robed(a,{robe:'#8a7a68',dark:'#5e5044',skin:'#c89a78',trim:'#b8a070'}),wax=M(a,'#f0e4c8'),fl=E(a,'#ffb040',2.4),clay=M(a,'#9a4a34'),st=M(a,'#a8acb8',{metalness:.5,roughness:.4});
+ hood(a,p,rb,rd);add(p.torso,GOct,clay,.024,.034,.012,0,.1,.066);for(const s of[1,-1])add(p.torso,GCn4,clay,.012,.05,.006,s*.026,.115,.066,0,0,-s*1.1); // a clay dragon on a string
+ const c=grp(p.armL,0,-.15,.03);add(c,GC6,wax,.014,.06,.014,0,.02,0);add(c,GOct,fl,.01,.022,.01,0,.066,0);const gl=glow(a,'#ffa040',.2,.45);c.add(gl);gl.position.y=.066;
+ const d=grp(p.armR,0,-.155,.01);d.rotation.x=-.4;add(d,GB,rd,.014,.014,.05,0,0,0);add(d,GB,st,.018,.006,.11,0,0,.075)}
+function bSpeaker(a){
+ const{p,rd,sk,tr}=robed(a,{robe:'#aab4c6',dark:'#5a6478',skin:'#d8dde8',trim:'#eef4ff',metal:true,eye:'#eaf6ff',glow:2.6}),horn=M(a,'#eef0f4'),mem=M(a,'#8a96ac',{side:T.DoubleSide,roughness:.9}),wd=M(a,'#4a4a5a'),sv=M(a,'#e8f0ff',{metalness:.7,roughness:.25});
+ for(const s of[1,-1]){bone(p.head,horn,[s*.03,.09,0],[s*.07,.15,-.03],.018);bone(p.head,horn,[s*.07,.15,-.03],[s*.06,.21,-.05],.012);add(p.head,GIco,sv,.014,.02,.008,s*.04,.025,.035)}
+ add(p.head,GTapUp,rd,.058,.04,.056,0,.09,-.008);for(let i=0;i<3;i++)add(p.head,GIco,sv,.012,.012,.008,0,.075+i*.02,.05-i*.01);add(p.torso,GC8,tr,.07,.02,.06,0,.165,0);
+ p.sw=[];for(const s of[1,-1]){const w=grp(p.torso,s*.03,.14,-.055);p.sw.push(w);memb(a,w,[[0,0,0],[.1,.08,-.03],[.17,.02,-.06],[.11,-.05,-.05],[.05,-.07,-.03]],[.04,0,-.02],mem,s);bone(w,horn,[0,0,0],[s*.1,.08,-.03],.014)} // the first gift of the blood: small wings
+ const g=staffOf(a,p,wd,'#cfe6ff',.03,.4);for(const s of[1,-1]){bone(g,sv,[0,.24,0],[s*.045,.3,0],.012);bone(g,sv,[s*.045,.3,0],[s*.02,.36,0],.01)}}
+function xSpeaker(a,t,i,w){a.p.sw.forEach((g,k)=>{const s=k?-1:1;g.rotation.set(0,s*(.35+.15*Math.sin(t*2.2+a.seed)),s*(.1+.12*Math.sin(t*2.2+a.seed)+.2*w))})}
+function bScale(a){
+ const p=rigH(a,{hipY:.2,hipX:.055,headY:.24,shY:.2,shX:.125,el:.09}),pl=M(a,'#b8c2d2',{metalness:.55,roughness:.35}),pd=M(a,'#6a7488',{metalness:.5,roughness:.45}),sc=M(a,'#dfe6f2',{metalness:.4,roughness:.4}),cl2=M(a,'#3a4256'),horn=M(a,'#eef0f4'),eye=E(a,'#eaf6ff',2.8),dark=M(a,'#10121a'),wd=M(a,'#4a3a34');
+ for(const L of[p.legL,p.legR]){add(L,GB,pd,.065,.1,.07,0,-.045,0);add(L,GB,pl,.06,.075,.065,0,-.125,0);add(L,GB,pd,.07,.035,.1,0,-.18,.015);add(L,GCn4,horn,.014,.04,.014,0,-.09,.045,.6)}
+ add(p.hips,GTap,cl2,.095,.09,.075,0,-.02,0);add(p.torso,GB,pl,.19,.16,.12,0,.12,0);add(p.torso,GB,pd,.15,.08,.1,0,.02,0);
+ for(let r=0;r<3;r++)for(let i=0;i<4-r%2;i++)add(p.torso,GCn4,r%2?pd:sc,.03,.05,.012,(i-(3-r%2)/2)*.044,.17-r*.045,.066,PI,PI/4); // rows of scales
+ for(const s of[1,-1]){add(p.torso,GIco,pl,.062,.045,.065,s*.125,.215,0);add(p.torso,GCn4,horn,.018,.08,.018,s*.15,.265,0,0,0,-s*.5)}
+ for(let i=0;i<4;i++)add(p.torso,GCn4,sc,.018,.06,.03,0,.2-i*.05,-.072,-1.2);
+ add(p.head,GIco,pl,.06,.064,.062,0,.05,0);add(p.head,GB,pd,.05,.045,.07,0,.03,.045);add(p.head,GB,dark,.078,.014,.02,0,.058,.05);for(const s of[1,-1]){add(p.head,GB,eye,.015,.009,.008,s*.021,.058,.061);bone(p.head,horn,[s*.045,.085,0],[s*.1,.13,-.05],.022);bone(p.head,horn,[s*.1,.13,-.05],[s*.1,.19,-.08],.014)}add(p.head,GCn4,sc,.012,.06,.05,0,.12,-.01);
+ for(const A of[p.armL,p.armR]){add(A,GB,pd,.05,.1,.055,0,-.05,0);add(A,GB,pl,.055,.08,.06,0,-.13,0);add(A,GIco,sc,.026,.026,.026,0,-.185,0)}
+ const h=grp(p.armR,0,-.18,.01);h.rotation.x=1.15;add(h,GC6,wd,.013,.46,.013,0,.05,0);add(h,GB,pl,.012,.13,.09,0,.25,.03);add(h,GCn4,pl,.025,.1,.012,0,.33,0);add(h,GCn4,pd,.02,.07,.012,0,.25,-.04,-PI/2);
+ const s=grp(p.armL,.035,-.13,.03);s.rotation.y=.35;add(s,GB,pd,.13,.17,.016,0,0,0);add(s,GCn4,pd,.068,.06,.012,0,-.11,0,PI,PI/4);for(let r=0;r<3;r++)for(let i=0;i<3;i++)add(s,GCn4,r%2?pl:sc,.028,.05,.01,(i-1)*.04,.055-r*.045,.012,PI,PI/4)}
+/* a Silverblood Egg on a bed of straw: it only rocks now and then */
+function bEgg(a){
+ const p=a.p;p.body=grp(a.group);p.torso=grp(p.body,0,.02,0);p.head=grp(p.torso,0,.14,0);const sh=M(a,'#c4ccdc',{metalness:.5,roughness:.3}),sd=M(a,'#8a94aa',{metalness:.45,roughness:.4}),v=E(a,'#e2f0ff',1.1),st=M(a,'#a88a4a'),s2=M(a,'#7a6234'),nest=grp(p.body);
+ add(p.head,GSph,sh,.105,.125,.105,0,0,0);add(p.head,GSph,sh,.08,.105,.08,0,.055,0);for(let r=0;r<4;r++)for(let i=0;i<6;i++){const an=(i+r*.5)*PI/3,y=-.05+r*.05,q=.108*Math.sqrt(Math.max(.1,1-Math.pow((y+.01)/.17,2)));add(p.head,GIco,r%2?sd:sh,.034,.034,.014,Math.sin(an)*q,y,Math.cos(an)*q,0,an)}
+ let q=[.05,-.07,.1];for(const n of[[.07,-.01,.095],[.03,.03,.1],[.045,.08,.075],[-.01,.12,.055]]){bone(p.head,v,q,n,.008);q=n}q=[-.09,-.05,.05];for(const n of[[-.1,.0,.03],[-.07,.05,.06],[-.06,.1,.03]]){bone(p.head,v,q,n,.007);q=n}
+ const gl=glow(a,'#cfe4ff',.5,.32);p.head.add(gl);a.eggGlow=gl;for(let i=0;i<14;i++){const an=i*.9;add(nest,GB,i%2?st:s2,.14,.018,.018,Math.sin(an)*.1,.012+.01*(i%3),Math.cos(an)*.1,0,an+.4,.15*((i%3)-1))}}
+function poseEgg(a,t){const p=a.p,s=a.seed,f=(t+s*3)%5,k=f<.9?Math.sin(f/.9*PI*4)*Math.sin(f/.9*PI)*.13:0,h=a.one==='hit'?Math.sin(a.oneT*26)*.16:0;p.body.position.set(0,0,0);p.torso.rotation.set(0,0,k+h);
+ a.eggGlow.material.opacity=(.26+.14*Math.sin(t*2.2+s))*(a.fadeK===undefined?1:a.fadeK)}
+/* ---- Undead ---- */
+function bWisp(a){
+ const p=rigQ(a,{y:0,hy:0,hz:0});p.fl=[];const c1=E(a,'#d8fff0',3),c2=M(a,'#6af0c8',{transparent:true,opacity:.55,depthWrite:false,emissive:col('#3ac8a0'),emissiveIntensity:1.2}),dark=M(a,'#0a2a26');
+ add(p.torso,GIco,c1,.036,.04,.036,0,0,0);add(p.torso,GSph,c2,.062,.066,.062,0,0,0);add(p.torso,GCn6,c2,.055,.17,.055,0,.09,-.015,-.2);
+ for(const s of[1,-1])add(p.torso,GB,dark,.013,.02,.006,s*.018,.008,.036);
+ for(let i=0;i<5;i++){const g=grp(p.torso,Math.sin(i*1.257)*.04,.03,Math.cos(i*1.257)*.04);p.fl.push(g);add(g,GCn4,c2,.02,.11,.02,0,.05,0)}
+ const gl=glow(a,'#5affd0',.62,.6);p.torso.add(gl)}
+function xWisp(a,t,i,w){const p=a.p;p.fl.forEach((g,k)=>g.rotation.set(.35*Math.sin(t*6+k*1.9+a.seed)-.7*w,0,.35*Math.cos(t*5+k*2.3)));p.torso.position.y=.02*Math.sin(t*4+a.seed);if(a.host&&a.alive&&Math.random()<.14){const q=a.group.position;Look.Parts.emit({x:q.x,y:q.y+.3,z:q.z,vy:.12,life:.7,size:.07,color:'#6affd8',minor:true})}}
+function bBanshee(a){
+ const p=rigH(a,{hipY:.23,hipX:.04,headY:.21,shY:.175,shX:.08}),o={transparent:true,opacity:.55,depthWrite:false};
+ const gh=M(a,'#d8f0e4',Object.assign({emissive:col('#4aa88a'),emissiveIntensity:.5},o)),gd=M(a,'#7ab0a0',o),sk=M(a,'#e4f0ea'),hair=M(a,'#f4faf6'),hd=M(a,'#b4ccc4'),dark=M(a,'#0c1a1a'),eye=E(a,'#bafff0',3);
+ add(p.hips,GCn6,gd,.13,.32,.12,0,-.12,-.02,PI);for(let i=0;i<5;i++)add(p.hips,GCn4,gh,.035,.2,.03,Math.sin(i*1.26)*.07,-.17-.02*(i%2),Math.cos(i*1.26)*.06-.02,PI+.2*Math.cos(i*1.26),0,.2*Math.sin(i*1.26));
+ add(p.torso,GTap,gh,.08,.18,.062,0,.08,0);add(p.torso,GB,gd,.14,.025,.055,0,.165,0);
+ add(p.head,GIco,sk,.05,.062,.048,0,.045,0);for(const s of[1,-1]){add(p.head,GB,dark,.02,.024,.01,s*.019,.058,.042);add(p.head,GB,eye,.008,.008,.006,s*.019,.056,.049)}add(p.head,GSph,dark,.018,.028,.012,0,.012,.044); // the mouth never closes
+ p.hr=[];add(p.head,GIco,hair,.058,.045,.056,0,.085,-.012);for(let i=0;i<7;i++){const an=PI*.62+i*.29,g=grp(p.head,Math.sin(an)*.045,.085,Math.cos(an)*.045);g.userData.r=[.5*Math.cos(an),-.35*Math.sin(an)];p.hr.push(g);add(g,GCn4,i%2?hair:hd,.022,.24,.018,0,-.11,0,PI)}
+ for(const A of[p.armL,p.armR]){add(A,GTap,gh,.024,.13,.026,0,-.065,0);add(A,GB,sk,.018,.06,.018,0,-.14,0);for(let i=0;i<3;i++)add(A,GCn4,sk,.005,.04,.005,(i-1)*.01,-.185,0,PI)}
+ const gl=glow(a,'#9affe0',.7,.2);p.torso.add(gl);gl.position.y=.08}
+function xBanshee(a,t,i,w){xGhost(a,t,i,w);const at=a.one==='attack'?Math.sin(PI*cl(a.oneT/a.cfg.dur)):0;a.p.hr.forEach((g,k)=>{g.rotation.set(g.userData.r[0]*(.5+.9*w+2*at)-.15*Math.sin(t*2+k),0,g.userData.r[1]*(.6+1.6*at)+.12*Math.sin(t*1.7+k*1.3+a.seed))});a.p.head.rotation.x-=.45*at}
+function bGhoul(a){
+ const p=rigH(a,{hipY:.17,hipX:.05,headY:.2,shY:.19,shX:.105,headZ:.08,el:.12}),sk=M(a,'#a89c8c'),sd=M(a,'#6e6258'),raw=M(a,'#8a3a3a'),dark=M(a,'#140c10'),wh=M(a,'#f0e6cc'),eye=E(a,'#ffe85a',2.4),rag=M(a,'#463a32');
+ for(const L of[p.legL,p.legR]){add(L,GB,sk,.05,.09,.06,0,-.035,.005);add(L,GB,sd,.036,.085,.04,0,-.115,-.005);add(L,GB,sd,.045,.022,.1,0,-.16,.025)}
+ add(p.hips,GB,rag,.11,.06,.08,0,-.005,0);add(p.torso,GIco,sk,.075,.09,.07,0,.07,-.01);add(p.torso,GIco,sk,.115,.08,.08,0,.16,-.01);for(let i=0;i<4;i++){add(p.torso,GB,sd,.13-.012*i,.01,.012,0,.17-i*.03,.066-.004*i);add(p.torso,GCn4,sd,.016,.05,.016,0,.2-i*.045,-.08,-1.2)}add(p.torso,GIco,raw,.03,.04,.014,.05,.09,.058);
+ add(p.head,GIco,sk,.056,.054,.062,0,.02,0);for(const s of[1,-1]){add(p.head,GB,dark,.022,.018,.012,s*.022,.034,.05);add(p.head,GB,eye,.01,.009,.006,s*.022,.034,.057);add(p.head,GCn4,sd,.014,.06,.01,s*.058,.035,-.01,0,0,-s*1.1)}add(p.head,GB,dark,.016,.012,.01,0,.014,.062);
+ const jaw=p.jaw=grp(p.head,0,-.012,.012);add(jaw,GB,sd,.066,.018,.07,0,-.018,.028);add(p.head,GB,raw,.05,.02,.03,0,-.014,.042);for(let i=0;i<4;i++){add(jaw,GCn4,wh,.006,.024,.006,-.022+i*.015,-.002,.058);add(p.head,GCn4,wh,.006,.022,.006,-.022+i*.015,-.016,.06,PI)}
+ for(const A of[p.armL,p.armR]){add(A,GIco,sk,.036,.036,.036,0,0,0);add(A,GB,sk,.034,.12,.036,0,-.06,0);add(A,GB,sd,.032,.11,.034,0,-.17,0);for(let i=0;i<4;i++)add(A,GCn4,wh,.007,.06,.007,(i-1.5)*.014,-.245,.012,PI*.92)}}
+function bCaller(a){
+ const{p,rd,tr}=robed(a,{robe:'#3a3048',dark:'#1e1828',skin:'#a8a49a',trim:'#7ac88a',eye:'#7dff9a',glow:2.6}),bn=M(a,'#e6dcc2'),bd=M(a,'#120a10'),wd=M(a,'#4a3626'),ir=M(a,'#7a7880',{metalness:.5,roughness:.5});
+ hood(a,p,M(a,'#2a2238'),rd);for(let i=0;i<6;i++){const an=(i-2.5)*.5;add(p.torso,GIco,bn,.013,.015,.012,Math.sin(an)*.075,.13-Math.cos(an)*.03,Math.cos(an)*.06)}
+ for(const s of[1,-1]){add(p.hips,GSph,bn,.024,.024,.024,s*.075,-.0,.05);add(p.hips,GB,bd,.008,.009,.006,s*.075-.007,.002,.074);add(p.hips,GB,bd,.008,.009,.006,s*.075+.007,.002,.074)}
+ const g=staffOf(a,p,wd,'#7dff9a',.026,.42);add(g,GB,ir,.075,.1,.01,0,-.2,0);add(g,GCn4,ir,.054,.05,.008,0,-.275,0,PI,PI/4);add(g,GSph,bn,.036,.038,.038,0,.23,0);for(const s of[1,-1])add(g,GB,bd,.013,.014,.008,s*.014,.234,.035);p.orb.position.y=.3;p.orbGlow.position.y=.3} // a spade for a staff
+function bLich(a){
+ const p=rigH(a,{hipY:.26,hipX:.05,headY:.25,shY:.215,shX:.115,el:.1}),rb=M(a,'#4a2470'),rd=M(a,'#26123c'),bn=M(a,'#e8e0c8'),bd=M(a,'#b8ac8c'),dark=M(a,'#0c0812'),gold=M(a,'#e8c050',{metalness:.6,roughness:.3}),eye=E(a,'#b07aff',3.2),gem=E(a,'#b07aff',1.6);
+ add(p.hips,GTap,rb,.14,.24,.12,0,-.1,0);for(let i=0;i<6;i++)add(p.hips,GCn4,i%2?rb:rd,.045,.12,.035,Math.sin(i*1.047)*.11,-.24,Math.cos(i*1.047)*.095,PI);add(p.hips,GB,gold,.05,.2,.012,0,-.08,.092,-.12);
+ add(p.torso,GTap,rb,.105,.2,.08,0,.11,0);for(let i=0;i<3;i++)add(p.torso,GB,bn,.085-.01*i,.012,.02,0,.17-i*.03,.066);add(p.torso,GC8,gold,.1,.022,.08,0,.015,0);add(p.torso,GOct,gem,.022,.03,.014,0,.02,.08);
+ for(const s of[1,-1]){add(p.torso,GIco,rd,.07,.04,.07,s*.115,.23,0);add(p.torso,GCn4,gold,.02,.07,.02,s*.145,.275,0,0,0,-s*.6)}add(p.torso,GTapUp,rd,.1,.1,.05,0,.27,-.05,-.25);
+ add(p.head,GIco,bn,.058,.062,.062,0,.05,0);add(p.head,GB,dark,.024,.024,.012,.022,.055,.055);add(p.head,GB,dark,.024,.024,.012,-.022,.055,.055);add(p.head,GB,dark,.012,.016,.01,0,.03,.061);for(const s of[1,-1])add(p.head,GB,eye,.012,.012,.008,s*.022,.055,.062);
+ const jaw=p.jaw=grp(p.head,0,.01,0);add(jaw,GB,bd,.06,.024,.06,0,-.012,.022);add(p.head,GC8,gold,.064,.022,.066,0,.09,0);for(let i=0;i<6;i++){const an=i*1.047;add(p.head,GCn4,gold,.014,i?.05:.08,.01,Math.sin(an)*.06,.12+(i?0:.012),Math.cos(an)*.06)}add(p.head,GOct,gem,.012,.016,.008,0,.092,.066);
+ const cp=p.cape=grp(p.torso,0,.22,-.075);add(cp,GB,rd,.23,.4,.012,0,-.2,0);add(cp,GB,rb,.21,.38,.012,0,-.19,.006);
+ for(const A of[p.armL,p.armR]){add(A,GTap,rb,.05,.14,.05,0,-.07,0);add(A,GC6,bn,.012,.08,.012,0,-.15,0);for(let i=0;i<3;i++)add(A,GC6,bd,.005,.04,.005,(i-1)*.012,-.205,.004)}
+ const g=staffOf(a,p,M(a,'#2a2030'),'#b07aff',.036,.52);for(let i=0;i<4;i++){const an=i*PI/2;bone(g,gold,[Math.cos(an)*.012,.28,Math.sin(an)*.012],[Math.cos(an)*.05,.35,Math.sin(an)*.05],.01)}
+ const gl=glow(a,'#8a4aff',.9,.22);p.torso.add(gl);gl.position.y=.1}
+function xLich(a,t,i,w){const p=a.p;p.body.position.y+=.05+.02*Math.sin(t*1.8+a.seed);p.legL.rotation.x*=.2;p.legR.rotation.x*=.2;p.cape.rotation.x=.12+.35*w+.05*Math.sin(t*1.7+a.seed)}
+{const P=(build,o)=>Object.assign({build,atk:'slash',dur:.75,su:.55,cad:12,bob:.015,armZ:.14,armLx:-.3,armRx:-.3,hunch:.05,look:.35,speed:1.4,hitFx:'hit',fall:-1},o),C=(build,o)=>P(build,Object.assign({atk:'cast',ranged:'bolt',dur:.9,su:.6},o));
+Object.assign(KIND,{
+ devotee:P(bDevotee,{h:.44,r:.1,atk:'stab',dur:.6,armLx:-.9,hunch:.14}),
+ bloodspeaker:C(bSpeaker,{h:.5,r:.11,bolt:'#dcebff',armLx:-.4,extra:xSpeaker}),
+ scaleguard:P(bScale,{h:.54,r:.15,atk:'slash',cad:10,armRx:-.45,armLx:-.55}),
+ egg:{build:bEgg,pose:poseEgg,q:{},h:.3,r:.12,dur:.5,su:.5,cad:1,bob:0,look:0,speed:.1,hitFx:'magic'},
+ drake:Object.assign({},KIND.dragon),
+ wisp:{build:bWisp,pose:poseQ,q:{hover:.28},h:.42,r:.07,dur:.5,su:.5,cad:10,bob:0,look:.3,speed:1.7,hitFx:'magic',extra:null},
+ banshee:P(bBanshee,{h:.52,r:.11,dur:.7,cad:9,bob:.01,armLx:-.8,armRx:-.8,hitFx:'magic',extra:xBanshee}),
+ ghoul:P(bGhoul,{h:.42,r:.12,dur:.5,su:.5,cad:16,bob:.03,armLx:-.55,armRx:-.55,hunch:.55,speed:2.2}),
+ gravecaller:C(bCaller,{h:.5,r:.12,dur:1,bolt:'#7dff9a',hunch:.2,armLx:-.5}),
+ lich:C(bLich,{h:.66,r:.13,dur:1,bolt:'#b07aff',hitFx:'magic',extra:xLich,crumble:false})});
+KIND.wisp.pose=(a,t)=>{poseQ(a,t);xWisp(a,t,1-a.walkW,a.walkW)};
+NEWKINDS.push('devotee','bloodspeaker','scaleguard','egg','drake','wisp','banshee','ghoul','gravecaller','lich')}
 /* ---- end enemies ---- */
 
 /* ---------- animation ---------- */
@@ -713,7 +810,7 @@ function update(a,dt,t){
  if(a.sack&&a.sack.visible){const s0=a.sack.scale.x,n=s0+(a.sackK-s0)*(1-Math.exp(-dt*6));a.sack.scale.setScalar(s0===1?a.sackK*.5:n);a.sack.rotation.z=.1*Math.sin(a.walkPh)*a.walkW;if(!a.alive)a.sack.visible=false}
  if(a.flash>0){a.flash=Math.max(0,a.flash-dt*4.5);const f=a.flash;a.rim.value.copy(a.rim0).lerp(FLASH,f);for(const o of a.skins)o.material.emissive.copy(FLASH).multiplyScalar(f*.5)}
  // death: fade out (skeleton bones stay on the floor)
- const fadeAt=c.crumble?1e9:a.stone?3.5:c.dragon?2.2:1.7;
+ const fadeAt=c.crumble||a.lie/* a corpse kept for a Ghoul */?1e9:a.stone?3.5:c.dragon?2.2:1.7;
  if(!a.alive&&a.deadT>fadeAt&&!a.gone){if(!a.fadeT){a.mats.forEach(m=>{m.transparent=true});for(const o of a.skins)o.castShadow=false;if(a.soul)Look.VFX.soul(g.position.x,a.y0+.1,g.position.z,c.hero?'#9ad0ff':'#c890ff')}a.fadeT+=dt;const o=Math.max(0,1-a.fadeT/.8);
   a.fadeK=o;a.mats.forEach(m=>m.opacity=(m.userData.op||1)*o);g.position.y=a.y0-.08*(1-o);if(o<=0){g.visible=false;a.gone=true}}
 }
@@ -722,8 +819,8 @@ function at2(a,s){const pa=a.path;let i=1;while(i<pa.cum.length-1&&pa.cum[i]<s)i
 const V0=new T.Vector3(),V1=new T.Vector3();
 /* the dragon's breath: a stream of fire particles out of its mouth */
 function breathe(a,dt){a.fxT=(a.fxT||0)+dt*110*a.breath;const p=a.p.puff.getWorldPosition(V0),n=Math.min(6,a.fxT|0);a.fxT-=n;const sx=Math.sin(a.yaw),sz=Math.cos(a.yaw);
- for(let i=0;i<n;i++){const v=Look.R(1.2,2.4),q=Look.R(-.34,.34);Look.Parts.emit({x:p.x,y:p.y,z:p.z,vx:(sx+sz*q)*v,vy:Look.R(-.7,.05),vz:(sz-sx*q)*v,life:Look.R(.3,.6),size:Look.R(.12,.24),grow:1.6,color:['#ff5a1a','#ff9a30','#ffe08a'][i%3],g:-.5,drag:1.6})}}
-const sweepCol=a=>a.cfg.hero?'#fff0c8':a.kind==='skeleton'?'#a8ffc0':a.kind==='vampire'?'#ff5a7a':a.kind==='ghost'?'#9ad8ff':'#ffb088';
+ for(let i=0;i<n;i++){const v=Look.R(1.2,2.4),q=Look.R(-.34,.34);Look.Parts.emit({x:p.x,y:p.y,z:p.z,vx:(sx+sz*q)*v,vy:Look.R(-.7,.05),vz:(sz-sx*q)*v,life:Look.R(.3,.6),size:Look.R(.12,.24),grow:1.6,color:(a.elCol?[a.elCol,a.elCol,'#ffffff']:['#ff5a1a','#ff9a30','#ffe08a'])[i%3],g:-.5,drag:1.6})}}
+const sweepCol=a=>a.cfg.hero?'#fff0c8':a.kind==='skeleton'?'#a8ffc0':a.kind==='vampire'?'#ff5a7a':a.kind==='ghost'?'#9ad8ff':a.kind==='wisp'||a.kind==='banshee'?'#8affe0':'#ffb088';
 function onStrike(a){
  const c=a.cfg;if(!a.host)return;a.group.updateMatrixWorld(true);
  const q=a.group.position,sx=Math.sin(a.yaw),sz=Math.cos(a.yaw),y=a.y0+a.height*.5,r=Math.max(.24,a.radius+.2),arcAt=(tilt,k,h)=>a.host(Look.slash(q.x+sx*.05,h||y,q.z+sz*.05,a.yaw,r*k,sweepCol(a),tilt));
@@ -733,8 +830,8 @@ function onStrike(a){
  if(!c.ranged||!a.tgt)return;
  const from=new T.Vector3();(a.p.orb||a.p.bow||a.p.puff||a.p.head).getWorldPosition(from);
  const tp=a.tgt.group.position,to=new T.Vector3(tp.x,tp.y+a.tgt.height*.55,tp.z);
- if(c.ranged==='bolt')Look.Parts.emit({x:from.x,y:from.y,z:from.z,life:.22,size:.55,color:c.bolt||'#7ad8ff'});
- a.host(projectile(c.ranged,from,to,c.bolt));
+ if(c.ranged==='bolt')Look.Parts.emit({x:from.x,y:from.y,z:from.z,life:.22,size:.55,color:a.elCol||c.bolt||'#7ad8ff'});
+ a.host(projectile(c.ranged,from,to,a.elCol||c.bolt));
 }
 
 /* ---------- soft contact shadows under every creature: one mesh for all of them ---------- */
@@ -766,13 +863,13 @@ function projectile(kind,from,to,hex){
  else if(kind==='rock'){const o=new T.Mesh(GIco,fxMat('#7a7064',true));o.scale.set(.07,.06,.065);o.castShadow=true;g.add(o);trail={color:'#5a5060',size:.12,life:.4,n:30,shape:2,solid:.35}}
  else if(kind==='web'){const o=new T.Mesh(GIco,fxMat('#f2f2ee'));o.scale.setScalar(.04);g.add(o);trail={color:'#e8e8f0',size:.05,life:.35,n:60,shape:1}}
  else if(kind==='gaze'){const o=new T.Mesh(GOct,fxMat('#d8ff7a'));o.scale.set(.02,.02,.16);g.add(o);const s=fxSprite('#b0ff4a',.4);own.push(s.material);g.add(s);trail={color:'#b0ff4a',size:.1,life:.3,n:80}}
- else{const o=new T.Mesh(GIco,fxMat(big?'#ffe080':'#f4fcff'));o.scale.setScalar(big?.045:.024);g.add(o);const s=fxSprite(c1,big?.75:.42);own.push(s.material);g.add(s);trail=big?{color:'#ff8a2a',size:.2,life:.4,n:75,up:.35}:{color:c1,size:.09,life:.36,n:70}}
+ else{const o=new T.Mesh(GIco,fxMat(big?'#ffe080':'#f4fcff'));o.scale.setScalar(big?.045:.024);g.add(o);const s=fxSprite(c1,big?.75:.42);own.push(s.material);g.add(s);trail=big?{color:hex||'#ff8a2a',size:.2,life:.4,n:75,up:.35}:{color:c1,size:.09,life:.36,n:70}}
  const d=from.distanceTo(to),dur=Math.max(.1,d/(PSPEED[kind]||4)),arcH=kind==='arrow'?d*.1:kind==='rock'?d*.25:kind==='web'?d*.12:kind==='gaze'?0:.03;let t=0,acc=0;
  const posAt=(u,v)=>v.copy(from).lerp(to,u).setY(mix(from.y,to.y,u)+arcH*4*u*(1-u));
  return{group:g,done:false,update(dt){t+=dt;const u=Math.min(1,t/dur);posAt(u,V0);g.position.copy(V0);
   if(kind==='arrow'||kind==='gaze')g.lookAt(posAt(Math.min(1,u+.05),V1));else{g.rotation.x+=dt*9;g.rotation.y+=dt*7}
   acc+=dt*trail.n;for(;acc>=1;acc--)Look.Parts.emit({x:V0.x+Look.R(-.015,.015),y:V0.y+Look.R(-.015,.015),z:V0.z+Look.R(-.015,.015),vy:trail.up||0,life:trail.life*Look.R(.6,1),size:trail.size,color:trail.color,shape:trail.shape||0,solid:trail.solid||0,minor:true});
-  if(u>=1){this.done=true;if(big)Look.VFX.fire(to.x,to.y,to.z,.7);else if(kind==='rock')Look.VFX.dust(to.x,to.y,to.z,.9);else if(kind==='bolt')Look.VFX.magic(to.x,to.y,to.z,.6,c1)}},dispose(){own.forEach(m=>m.dispose())}};
+  if(u>=1){this.done=true;if(big&&hex&&hex!=='#ff6a1a')Look.VFX.magic(to.x,to.y,to.z,1,hex);else if(big)Look.VFX.fire(to.x,to.y,to.z,.7);else if(kind==='rock')Look.VFX.dust(to.x,to.y,to.z,.9);else if(kind==='bolt')Look.VFX.magic(to.x,to.y,to.z,.6,c1)}},dispose(){own.forEach(m=>m.dispose())}};
 }
 
 /* ---------- debug: every kind in a row on the current board ---------- */

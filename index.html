@@ -87,6 +87,8 @@ li.plan.sel{border-color:var(--gold);background:#4a3318;transform:translateY(-4p
 #dbody{overflow-y:auto;overscroll-behavior:contain;background:#1c1428;border-top:1px solid #5a4678;padding:10px;display:flex;flex-direction:column;gap:9px;visibility:hidden;transition:visibility .25s}#drawer.open #dbody{visibility:visible}
 .theme{display:inline-flex;align-items:center;gap:3px;margin:2px 6px 0 0;vertical-align:middle;padding:0 7px 0 5px;border-radius:9px;font:700 12px/18px system-ui,sans-serif;color:var(--th);background:#170f22;white-space:nowrap}.theme .i{width:13px;height:13px}#rpop .theme{margin:3px 0 0}
 li.plan .art{position:relative}.thb{position:absolute;left:4px;top:4px;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#170f22e6;color:var(--th)}.thb .i{width:14px;height:14px;vertical-align:0}
+.tunlock{flex:none;padding:10px 12px;border:1px solid var(--line);border-radius:13px;background:var(--card);font-size:13px}.tunlock p{margin:4px 0 6px;opacity:.8}.trow2{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-top:6px}.tstep{padding:1px 7px;border-radius:9px;border:1px solid var(--rar);color:var(--rar);opacity:.55;font:600 12px/18px system-ui,sans-serif}.tstep.on{opacity:1;background:#170f22}.tstep em{font-style:normal;opacity:.9}
+#rpop .pm.panchor button{flex:none;width:auto;padding:0 12px;white-space:nowrap}#rpop .panchor{justify-content:space-between}
 .pdet{--rar:#9aa0b4;flex:none;display:grid;grid-template-columns:96px 1fr;gap:0 12px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--rar);border-radius:13px;overflow:hidden;font-size:14px}.pdet .art{min-height:92px;height:100%}.pdet>div{padding:9px 11px 10px 0}.pdet b{font-size:16px;font-family:var(--serif)}.pdet p{margin:3px 0 5px;color:#d2c5e2;font-size:13px}
 small.rq{display:flex;gap:7px;align-items:center;margin-top:2px;font-size:13px}small.rq span{flex:1}small.rq em{font-style:normal;font-weight:700}small.rq>.i{width:15px;height:15px}small.rq.ok{color:var(--ok)}small.rq.no{color:#e2d6ee}small.rq.no>.i,small.rq.no em{color:var(--bad)}
 #foes{position:fixed;left:calc(10px + var(--sal));right:calc(var(--r) + 10px);bottom:calc(var(--sheet) + 10px);max-height:calc(100% - var(--sheet) - var(--top) - 16px);max-width:520px;margin:auto;overflow-y:auto;overscroll-behavior:contain;z-index:29;background:#1c1428fa;border:1px solid #a85a48;border-radius:18px;padding:12px;font-size:14px;box-shadow:0 14px 40px #000c;animation:rise .2s ease-out}
@@ -197,6 +199,7 @@ body.raid #side>*,body.raid #menuw,body.raid #binv,body.raid #goldw,body.raid #n
  <details><summary>Walls and doors <i data-ic="up"></i></summary><p>Tiles can touch any way you like: a wall against an open edge leaves a plain wall. Doors can be cut into a bare wall or open edge, or meet another door, if nothing blocks them. The entrance tile never takes a door. Doors start shut, and once opened they stay open for that raid. Barred windows let you see and attack through, but nobody can walk through them. Some cards are pieces of several tiles that place as one.</p></details>
  <details><summary>Secret doors and ambushes <i data-ic="up"></i></summary><p>Only your minions can use secret doors (violet glow). A room reachable only through one is a hidden chamber that heroes cannot find. Minions in rooms joined by a door or secret door join the fight. Smart ones stack up behind a shut door, then burst through. The footprints button shows where heroes can walk (red) and your hidden chambers (violet).</p></details>
  <details><summary>Gold, tiles and relics <i data-ic="up"></i></summary><p>After a won round you earn gold, more the more loot you kept. It buys extra tiles for the next round. Your minions are all alive again. Relics only work while open floor or doors connect them to the entrance.</p></details>
+ <details><summary>Rarer creatures <i data-ic="up"></i></summary><p>Creatures come in types, such as Undead or Draconic. Low lairs open the way for high ones of the same type: 1 lower lair for uncommon, 2 for rare, 3 for epic, 4 for legendary. Every common or uncommon lair also makes all rare cards likelier.</p><p>Only one dragon can rule a dungeon. Silverblood Eggs hatch into Drakes the moment it arrives, so gather eggs first, if you dare to wait.</p></details>
  <details><summary>Perk cards <i data-ic="up"></i></summary><p>Loot you keep in a won raid also goes into your perk purse. Between rounds the shop offers three cards at one price, which climbs with each card you buy and makes rarer cards likelier. A reroll costs 50g, and unspent loot is saved. Open your cards at the top right; the ones you can use are lit. Pick one, then tap a lit room, or a door for a lock. Cards stay in place from round to round and come back if you take the room back.</p></details>
  <details><summary>Camera and keys <i data-ic="up"></i></summary><p>Drag the map to pan, pinch to zoom, twist to turn. Tap a room for details. Keys: R rotate, X discard, Z undo, Q and E turn the view, H invader route.</p></details>
 </div></div></div>
@@ -216,17 +219,17 @@ body.raid #side>*,body.raid #menuw,body.raid #binv,body.raid #goldw,body.raid #n
 </div>
 <script src="lib/three/three.min.js"></script>
 <script src="look.js?v=2"></script>
-<script src="perks.js?v=3"></script>
-<script src="core.js?v=912"></script>
-<script src="enemydata.js?v=1"></script>
-<script src="enemies.js?v=8"></script>
-<script src="heroes.js?v=1"></script>
-<script src="raid.js?v=10"></script>
-<script src="perkfx-c.js?v=2"></script>
-<script src="perkfx-a.js?v=2"></script>
-<script src="perkfx-b.js?v=2"></script>
-<script src="actors.js?v=912"></script>
-<script src="render3d.js?v=911"></script>
-<script src="ui.js?v=2"></script>
-<script src="game.js?v=911"></script>
+<script src="perks.js?v=4"></script>
+<script src="core.js?v=913"></script>
+<script src="enemydata.js?v=2"></script>
+<script src="enemies.js?v=9"></script>
+<script src="heroes.js?v=2"></script>
+<script src="raid.js?v=11"></script>
+<script src="perkfx-c.js?v=3"></script>
+<script src="perkfx-a.js?v=3"></script>
+<script src="perkfx-b.js?v=3"></script>
+<script src="actors.js?v=913"></script>
+<script src="render3d.js?v=912"></script>
+<script src="ui.js?v=3"></script>
+<script src="game.js?v=912"></script>
 </body></html>

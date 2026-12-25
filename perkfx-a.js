@@ -39,7 +39,7 @@ function attach(R,api){
    if(has(ids,'perk_gelatinous_cube')&&m.mech&&m.mech.engulf)m.mech=Object.assign({},m.mech,{engulf:Object.assign({},m.mech.engulf,K.engulf)});
    if(has(ids,'perk_bat_screech')&&m.k==='bat'){st(m).screech=true;screech.push(m)}}
   if(has(ids,'perk_blood_frenzy'))frenzy.push(lr);
-  if(has(ids,'perk_shiny_scales')&&ms.some(m=>m.k==='dragon'))dazzle.push({lr,room:lr.room,seen:new Set()});
+  if(has(ids,'perk_shiny_scales')&&ms.some(m=>typeOf(m.k)==='dragon'))dazzle.push({lr,room:lr.room,seen:new Set()});
   if(has(ids,'perk_goblin_king')){const m=ms.find(x=>x.k==='goblin');if(m){m.max=r1(m.max*K.king);m.hp=m.max;m.name='Goblin King';m.icon='👑';m.pdress='king';m.look=['#ffd23a',.45,1.3];st(m);kings.push(m)}}
   if(has(ids,'perk_two_heads')){const m=ms.find(x=>x.k==='ogre');if(m){m.max=r1(m.max*K.heads);m.hp=m.max;m.haste=(m.haste||1)*2;m.name='Two-Headed Ogre';m.pdress='heads';m.look=['#8a5a3a',.25,1.2]}}});
  if(kings.length)for(const m of M){const t=typeOf(m.k);if(t==='goblinoid'||t==='demon')st(m).crown=true} // every goblin and imp in the dungeon
@@ -123,7 +123,7 @@ function attach(R,api){
   if(graffiti.has(to)){let f=fearP.get(h.party);if(!f)fearP.set(h.party,f=new Set());if(!f.has(to)){f.add(to);msg('perk_scary_graffiti',{who:h.id,room:to,party:h.party})}}
   if(spill.has(to)&&!spilled.has(h.id+':'+to)){spilled.add(h.id+':'+to);msg('perk_inferno_moat',{who:h.id,room:to,hits:[{id:h.id,dmg:K.spill}],x:r2(h.x),z:r2(h.z)});api.hurtH(h,K.spill,'trap');if(h.alive)api.setAnim(h,'hit',.4)}
   if(!h.alive)return;
-  for(const z of dazzle)if(z.room===to&&!z.seen.has(h.id)){const d=z.lr.mins.find(m=>m.k==='dragon'&&m.alive&&m.visible);if(d){z.seen.add(h.id);if(EN)EN.stun(h,K.dazzle,d,'dazzle');msg('perk_shiny_scales',{who:h.id,by:d.id,room:to})}}
+  for(const z of dazzle)if(z.room===to&&!z.seen.has(h.id)){const d=z.lr.mins.find(m=>typeOf(m.k)==='dragon'&&m.alive&&m.visible);if(d){z.seen.add(h.id);if(EN)EN.stun(h,K.dazzle,d,'dazzle');msg('perk_shiny_scales',{who:h.id,by:d.id,room:to})}}
   if(bats.get(to)===false){bats.set(to,true);spawnPack('bat',1+api.ri(4),to,h,'perk_bat_roost')}
   const cl=ceil.get(to);if(cl&&!cl.done&&cl.at<0&&!H.some(o=>o!==h&&api.inside(o)&&o.cell>=0&&roomOf[o.cell]===to)){/* an entry = nobody was in the room a moment ago (o.cell: where o stood when last checked) */cl.n++;if(cl.n>=2)cl.at=now()+K.ceilingDelay}};
  P.step=()=>{const T=now();

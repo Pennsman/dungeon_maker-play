@@ -813,11 +813,6 @@ Object.assign(PROPB,{
   for(let i=0;i<9;i++){const a=i/9*6.28,x=Math.cos(a)*L*.38,z=Math.sin(a)*S*.38,s=.2+rr()*.22;const o=mesh(ROCKS[i%10],mat(i%3?'#4a4458':'#3e5238'),s,s*.9,s,x,s*.35,z);g.add(o);if(i%2)cone(g,'#6a6278',.08,.4+rr()*.3,x*.8,.3,z*.8)}
   cyl(g,'#1e3a30',.42,.02,0,.012,0);lit(g,'#3ae08a',.3,.008,.3,0,.026,0,UC);pHeap(g,L*.18,S*.14,.24,12,rr,2);pHeap(g,-L*.2,-S*.1,.18,8,rr,1);aura(P,g,'#3ae08a',1.4,0,.3,0,seed);
  },
- drake_roost(P,g,L,S,rr,seed){ // a scorched nest of rock with big eggs and fire
-  for(let i=0;i<14;i++){const a=i/14*6.28,o=mesh(ROCKS[i%10],mat(i%2?'#2a1a1a':'#3e2420'),.28,.18+rr()*.16,.2,Math.cos(a)*.72,.1,Math.sin(a)*.72);o.rotation.y=-a;g.add(o)}
-  cyl(g,'#180c0c',.66,.03,0,.015,0);for(const[x,z]of[[-.2,.1],[.08,-.16],[.22,.17]]){ball(g,'#3a8a5a',.13,x,.16,z,.18);lit(g,'#c0ff7a',.025,.06,.025,x,.28,z+.09,UO)}
-  for(let k=0;k<4;k++){const a=k*1.571+.7;flames(P,g,Math.cos(a)*L*.38,0,Math.sin(a)*S*.38,.8,seed+k)}floor(P,g,'#ff6a20',2.6,0,0,.3,seed);aura(P,g,'#ff6a20',1.8,0,.5,0,seed);
- },
  elder_dragon(P,g,L,S,rr,seed){ // a mountain of gold between four carved pillars
   const gm=goldM();g.add(mesh(UHemi,gm,L*.3,.34,S*.3,0,0,0));pCoins(g,0,0,L*.4,70,rr);
   for(let i=0;i<9;i++){const a=rr()*6.28,d=rr()*L*.22;pGem(g,Math.cos(a)*d,.22,Math.sin(a)*d,.07,GEMC[i%3])}
@@ -992,9 +987,8 @@ Object.assign(PROPB,{
   for(const x of[-L*.4,L*.4]){cyl(g,'#7a7488',.09,.7,x,.35,S*.3);box(g,'#8a8494',.22,.06,.22,x,.72,S*.3)}const br=cyl(g,'#7a7488',.09,.35,-L*.1,.06,S*.32);br.rotation.z=1.57;
   cyl(g,'#5a5466',.32,.12,L*.12,.06,0);lit(g,'#4ae0a0',.28,.01,.28,L*.12,.125,0,UC);floor(P,g,'#5aff9a',2,0,0,.2,seed);aura(P,g,'#ffe03a',.9,L*.12,.5,0,seed);
  },
- vampire_crypt(P,g,L,S,rr,seed){ // an open velvet-lined coffin on a dais, candelabra and a blood chalice
-  box(g,STONE,1.1,.08,.6,0,.04,0);const cf=new T.Group();cf.position.set(0,.08,0);g.add(cf);box(cf,'#2a1418',.8,.18,.32,0,.09,0);box(cf,'#9a1024',.72,.04,.25,0,.17,0);box(cf,'#e8dcd8',.16,.05,.18,-.27,.19,0);
-  const lid=box(g,'#2a1418',.8,.04,.32,.1,.25,-.36);lid.rotation.x=-1.1;box(g,'#d9a441',.04,.02,.2,.1,.27,-.34).rotation.x=-1.1;
+ vampire_crypt(P,g,L,S,rr,seed){ // a high seat on a dais, a red carpet, candelabra and a blood chalice. The coffin itself stands in another room
+  box(g,STONE,1,.08,.6,0,.04,-S*.24);box(g,'#3a2030',.44,.3,.34,0,.23,-S*.24);box(g,'#8a1024',.34,.06,.3,0,.4,-S*.22);box(g,'#3a2030',.44,.8,.08,0,.6,-S*.24-.18);box(g,'#8a1024',.32,.44,.02,0,.68,-S*.24-.135);for(const x of[-.2,.2]){box(g,'#3a2030',.07,.2,.34,x,.46,-S*.24);cone(g,'#d9a441',.045,.16,x,1.07,-S*.24-.18)}lit(g,'#ff2040',.05,.07,.02,0,.95,-S*.24-.13,UO);box(g,'#6a0e1e',.42,.012,S*.6,0,.006,S*.14);
   for(const x of[-L*.38,L*.38]){cyl(g,'#3a2a20',.02,.55,x,.28,-S*.3);for(const a of[-.07,0,.07])pCandle(P,g,x+a,.55,-S*.3,.08,.014,seed+x*7+a,'#e8dcd8',.4)}
   cyl(g,'#d9a441',.05,.1,L*.3,.13,S*.25);lit(g,'#c01024',.04,.01,.04,L*.3,.18,S*.25,UC);for(const x of[-L*.42,L*.42])cyl(g,'#4a3a5e',.1,.9,x,.45,S*.35);
   floor(P,g,'#ff1030',2.4,0,0,.3,seed);aura(P,g,'#ff2040',1.3,0,.55,0,seed);
@@ -1102,6 +1096,71 @@ Object.assign(PROPB,{
   for(const x of[-.25,.25])pCandle(P,g,x,0,-.24,.1,.02,seed+x*9,'#e0d2b4',.45);pCoins(g,0,.02,.16,9,rr);pGem(g,.12,.03,0,.03,GEMC[seed%3]);for(const x of[-L*.33,L*.33]){for(let i=0;i<14;i++)box(g,i%2?'#c8a850':'#a88838',.2,.014,.02,x+(rr()-.5)*.16,.012+rr()*.03,.12+(rr()-.5)*.36,rr()*3);box(g,['#4a5a7a','#7a4a3a'][x>0?1:0],.2,.03,.16,x,.045,.18,rr())}
  }});
 Object.assign(PROP_LABEL_Y,{sewer_sump:.6,gloom_corner:.6,dust_hollow:.75,weeping_ceiling:1.15,hunter_den:1.05,slime_well:1.1,bear_cave:.95,basilisk_burrow:.85,chimera_crag:1.05,hydra_pool:1.2,snapjaw_kennel:.65,sniper_perch:1.05,shaman_hut:1.1,crawler_yard:1.15,kobold_den:.7});
+/* ---- Draconic and Undead (enemies.js): lairs, the Vampire's coffin and the Lich's phylactery ---- */
+const straw=(g,x,z,r,n,rr)=>{for(let i=0;i<n;i++){const a=i/n*6.28,o=box(g,i%2?'#c8a850':'#a88838',.24,.03,.03,x+Math.cos(a)*r*(.75+rr()*.3),.02+rr()*.05,z+Math.sin(a)*r*(.75+rr()*.3),-a+1.2+rr()*.7);o.rotation.z=(rr()-.5)*.3}};
+const dragonIdol=(g,x,y,z,s,c,eye)=>{const d=new T.Group();d.position.set(x,y,z);d.scale.setScalar(s);g.add(d);ball(d,c,.09,0,.09,0,.1);const nk=box(d,c,.05,.2,.05,0,.22,.04);nk.rotation.x=.35;box(d,c,.07,.055,.14,0,.33,.11);for(const q of[1,-1]){const w=box(d,c,.2,.014,.13,q*.16,.2,-.03);w.rotation.z=q*.6;cone(d,'#eef0f4',.013,.08,q*.026,.39,.05);lit(d,eye,.014,.014,.01,q*.036,.34,.14)}return d};
+const grave=(g,x,z,ry,rr,open)=>{const k=new T.Group();k.position.set(x,0,z);k.rotation.y=ry;g.add(k);if(open){box(k,'#0c0810',.26,.012,.5,0,.006,0);for(let i=0;i<9;i++)ball(k,i%2?'#4a3828':'#5a4634',.06+rr()*.05,.24+rr()*.1,.02,(i-4)*.075,.05)}else{const m=mesh(UHemi,mat('#4a3828'),.15,.07,.27,0,0,0);k.add(m)}
+ box(k,'#6a627a',.2,.26,.05,0,.13,-.33);const t=cyl(k,'#6a627a',.1,.05,0,.26,-.33);t.rotation.x=1.571;box(k,'#4a4458',.1,.02,.012,0,.2,-.302);box(k,'#4a4458',.02,.09,.012,0,.19,-.302);return k};
+/* what each dragon's hoard is made of and what burns around it: [glow, rock, dark rock, gem] */
+const wyrm=(c,rock,dark,gem,dress)=>function(P,g,L,S,rr,seed){const q=L/4,gm=goldM();
+ for(let i=0;i<18;i++){const a=i/18*6.28,o=mesh(ROCKS[i%10],mat(i%2?rock:dark),.42,.2+rr()*.24,.32,Math.cos(a)*1.35*q,.12,Math.sin(a)*1.35*q);o.rotation.y=-a;g.add(o)}
+ cyl(g,dark,1.2*q,.03,0,.015,0);g.add(mesh(UHemi,gm,.62*q,.2,.5*q,0,.02,0));pCoins(g,0,0,1.05*q,46,rr,(x,z)=>{const u=x/(.62*q),v=z/(.5*q),k=1-u*u-v*v;return.03+(k>0?.2*Math.sqrt(k):0)});
+ for(let i=0;i<8;i++){const a=rr()*6.28,d=.2+rr()*.7;pGem(g,Math.cos(a)*d*q,.06,Math.sin(a)*d*q,.05+rr()*.02,gem)}pSkull(g,.75*q,.03,.6*q,1.1,-.8);pSkull(g,-.8*q,.03,.35*q,1,.9);
+ dress(P,g,q,rr,seed);aura(P,g,c,2.6,0,.75,0,seed);floor(P,g,c,3.6*q,0,0,.3,seed)};
+const chapel=(P,g,x,z,s,seed)=>{box(g,'#5a6478',.5*s,.16,.3*s,x,.08,z);box(g,'#8a94aa',.56*s,.04,.34*s,x,.18,z)};
+Object.assign(PROPB,{
+ devotee_cloister(P,g,L,S,rr,seed){ // prayer mats before a little clay dragon, an empty silver cup out of reach
+  box(g,WOOD,.3,.2,.22,L*.34,.1,0);dragonIdol(g,L*.34,.2,0,.75,'#a85a3a','#ffb040').rotation.y=-1.571;
+  for(const x of[-L*.32,-L*.08])for(const z of[-S*.22,S*.22]){box(g,z>0?'#6a5a48':'#5a4a5a',.24,.02,.2,x,.01,z);ball(g,'#8a7a68',.05,x-.05,.035,z,.03)}
+  for(const z of[-.3,.3])pCandle(P,g,L*.32,0,z*S,.14,.024,seed+z*9,'#f0e4c8',.5);cyl(g,'#c8d4e6',.03,.05,L*.42,.44,S*.2);box(g,WOOD2,.1,.4,.1,L*.42,.2,S*.2);floor(P,g,'#ffb060',1.5,L*.2,0,.22,seed)},
+ speaking_chamber(P,g,L,S,rr,seed){ // a basin of silver blood under a dragon's jaw, script burned into the floor
+  cyl(g,'#3a4256',.72,.02,0,.01,0);for(let i=0;i<10;i++){const a=i*.628;lit(g,'#a8c8f0',.09,.006,.03,Math.cos(a)*.62,.024,Math.sin(a)*.62).rotation.y=-a}
+  cyl(g,'#6a7488',.1,.26,0,.13,0);cyl(g,'#8a94aa',.26,.08,0,.3,0);lit(g,'#e6f2ff',.22,.012,.22,0,.345,0,UC);for(let i=0;i<4;i++){const o=lit(g,'#ffffff',.03,.02,.03,(rr()-.5)*.24,.355,(rr()-.5)*.24,USph);P.anims.push({k:'bub',o,y0:.355,s:.03,sp:.5+rr()*.4,ph:rr()})}
+  dragonIdol(g,0,.02,-S*.36,1.35,'#8a94aa','#eaf6ff');for(const x of[-L*.36,L*.36]){cyl(g,'#5a6478',.05,.5,x,.25,-S*.3);pCandle(P,g,x,.5,-S*.3,.1,.022,seed+x*5,'#eef0f4',.5);box(g,'#3a4256',.2,.08,.2,x,.04,S*.3);box(g,'#d8c8a0',.14,.02,.1,x,.09,S*.3,.4)}
+  aura(P,g,'#bcd8ff',1.3,0,.55,0,seed);floor(P,g,'#bcd8ff',2,0,0,.28,seed)},
+ scale_barracks(P,g,L,S,rr,seed){ // cots, an armour stand of silver scales, shields on a rack
+  for(const z of[-.3,.3])bed(g,-L*.22,0,z*S,'#4a5670');cyl(g,WOOD2,.025,.5,L*.2,.25,-S*.26);box(g,'#b8c2d2',.24,.24,.14,L*.2,.42,-S*.26);for(let r=0;r<3;r++)for(let i=0;i<4;i++)cone(g,r%2?'#6a7488':'#dfe6f2',.03,.06,L*.2+(i-1.5)*.055,.48-r*.06,-S*.26+.075).rotation.x=Math.PI;ball(g,'#b8c2d2',.08,L*.2,.63,-S*.26);for(const s of[1,-1]){const h=cone(g,'#eef0f4',.02,.14,L*.2+s*.09,.7,-S*.27);h.rotation.z=-s*.6}
+  box(g,WOOD,.5,.05,.08,L*.26,.42,S*.3);for(const x of[.04,.46])box(g,WOOD2,.05,.42,.05,L*.26-.25+x,.21,S*.3);for(const x of[-.13,.13])shield(g,L*.26+x,.28,S*.3+.05,'#8a94aa');for(const x of[-.02,.06]){cyl(g,WOOD,.012,.75,L*.44+x,.37,0);cone(g,'#dfe6f2',.03,.12,L*.44+x,.8,0)}
+  pBrazier(P,g,L*.02,0,.62,seed)},
+ egg_clutch(P,g,L,S,rr,seed){ // a nest of straw and silver thread; the egg itself stands in it (actors.js)
+  cyl(g,'#3a3040',.72,.02,0,.01,0);straw(g,0,0,.46,26,rr);straw(g,0,0,.34,18,rr);for(let i=0;i<7;i++){const a=i*.9+.4,o=mesh(ROCKS[i%10],mat(i%2?'#54606e':'#3e4654'),.2,.14+rr()*.12,.16,Math.cos(a)*.76,.07,Math.sin(a)*.76);g.add(o)}
+  for(let i=0;i<6;i++){const a=i*1.05;lit(g,'#d8e8ff',.12,.008,.012,Math.cos(a)*.55,.06,Math.sin(a)*.55).rotation.y=-a+1.4}for(const x of[-L*.36,L*.36])pCandle(P,g,x,0,S*.34,.12,.024,seed+x*5,'#eef0f4',.5);dragonIdol(g,-L*.34,0,-S*.34,.8,'#7a8498','#eaf6ff').rotation.y=.7;
+  aura(P,g,'#cfe4ff',1.3,0,.35,0,seed);floor(P,g,'#cfe4ff',2,0,0,.3,seed)},
+ drake_roost(P,g,L,S,rr,seed){ // the same nest after the hatching: shards of silver shell, gnawed bones
+  cyl(g,'#2a2028',.74,.02,0,.01,0);straw(g,0,0,.56,22,rr);for(let i=0;i<9;i++){const a=i*.7,o=mesh(ROCKS[i%10],mat(i%2?'#54606e':'#3e4654'),.2,.16+rr()*.14,.16,Math.cos(a)*.8,.08,Math.sin(a)*.8);g.add(o)}
+  for(let i=0;i<7;i++){const a=rr()*6.28,d=.3+rr()*.3,o=mesh(UHemi,mat('#c4ccdc',{metalness:.45,roughness:.35}),.07+rr()*.04,.06,.07,Math.cos(a)*d,.05,Math.sin(a)*d);o.rotation.set(rr()*2.4,rr()*6,rr());g.add(o)}
+  for(let i=0;i<5;i++)pBone(g,(rr()-.5)*.9,.03,(rr()-.5)*.9,.16+rr()*.08,0,rr()*3,0);pSkull(g,L*.3,0,S*.28,1,-.7);pCoins(g,-L*.26,S*.26,.16,8,rr);aura(P,g,'#cfe4ff',1.2,0,.45,0,seed);floor(P,g,'#cfe4ff',2,0,0,.24,seed)},
+ storm_dragon:wyrm('#5ab0ff','#3a4a6a','#1e2840','#7ac8ff',(P,g,q,rr,seed)=>{for(const[x,z]of[[-1,-1],[1,-1],[1,1],[-1,1]]){cyl(g,'#6a7488',.05,.9,x*1.2*q,.45,z*1.2*q);ball(g,'#c8803a',.09,x*1.2*q,.95,z*1.2*q);cyl(g,'#c8803a',.1,.03,x*1.2*q,.6,z*1.2*q);cyl(g,'#c8803a',.1,.03,x*1.2*q,.45,z*1.2*q);aura(P,g,'#7ac8ff',.7,x*1.2*q,1,z*1.2*q,seed+x*3+z)}}),
+ frost_dragon:wyrm('#a8e8ff','#a8c8dc','#5a7a94','#d8f8ff',(P,g,q,rr,seed)=>{for(let i=0;i<14;i++){const a=i*.45,h=.3+rr()*.6,o=mesh(UCone,mat('#c8ecff',{emissive:col('#3a90c0'),emissiveIntensity:.35,roughness:.2}),.08+rr()*.05,h,.08,Math.cos(a)*1.3*q,h/2,Math.sin(a)*1.3*q);o.rotation.set((rr()-.5)*.5,0,-Math.cos(a)*.35);g.add(o)}}),
+ shadow_dragon:wyrm('#8a4aff','#2a2040','#120c1e','#a060ff',(P,g,q,rr,seed)=>{for(let i=0;i<8;i++){const a=i*.785,o=cone(g,'#0e0a18',.09,1+rr()*.3,Math.cos(a)*1.3*q,.5,Math.sin(a)*1.3*q);o.rotation.set(-Math.sin(a)*-.45,0,Math.cos(a)*.45);if(i%2)lit(g,'#a060ff',.02,.05,.02,Math.cos(a)*1.1*q,.95,Math.sin(a)*1.1*q,UO)}}),
+ venom_dragon:wyrm('#8aff3a','#4a5a34','#263018','#a8ff4a',(P,g,q,rr,seed)=>{for(const[x,z,r]of[[-.95,.8,.3],[1,-.7,.36],[.9,.95,.22]]){lit(g,'#6ae02a',r*q,.01,r*q,x*q,.035,z*q,UC);for(let i=0;i<3;i++){const o=lit(g,'#c8ff7a',.05,.04,.05,x*q+(rr()-.5)*r,.05,z*q+(rr()-.5)*r,USph);P.anims.push({k:'bub',o,y0:.05,s:.06,sp:.4+rr()*.4,ph:rr()})}}for(let i=0;i<6;i++){const a=i*1.05+.3;cyl(g,'#c8b898',.035,.24,Math.cos(a)*1.3*q,.2,Math.sin(a)*1.3*q);const m=mesh(UHemi,mat('#7a3a8a'),.13,.1,.13,Math.cos(a)*1.3*q,.3,Math.sin(a)*1.3*q);g.add(m)}}),
+ wisp_hollow(P,g,L,S,rr,seed){ // a cracked, half-drowned hollow with cold lanterns
+  cyl(g,'#1a2a30',.4,.012,0,.006,0).scale.x=L*.42;for(const x of[-L*.36,L*.36]){cyl(g,'#4a4458',.025,.5,x,.25,-S*.24);box(g,'#4a4458',.16,.02,.02,x+(x>0?-.07:.07),.5,-S*.24);const lx=x+(x>0?-.14:.14);box(g,'#2a2436',.08,.1,.08,lx,.42,-S*.24);lit(g,'#7affd8',.045,.06,.045,lx,.42,-S*.24);aura(P,g,'#5affd0',.7,lx,.42,-S*.24,seed+x*7)}
+  for(let i=0;i<9;i++)cone(g,i%2?'#3a5a4a':'#2a4438',.018,.2+rr()*.16,(rr()-.5)*L*.8,.1,S*(.1+rr()*.3)).rotation.z=(rr()-.5)*.5;pSkull(g,-L*.08,0,S*.2,.9,.5);floor(P,g,'#5affd0',1.7,0,0,.3,seed)},
+ banshee_vault(P,g,L,S,rr,seed){ // a cracked vault, a veiled mirror, wilted flowers
+  sarcophagus(g,-L*.2,-S*.22,0);const m=new T.Group();m.position.set(L*.28,0,-S*.3);m.rotation.y=-.35;g.add(m);box(m,'#5a5470',.36,.7,.05,0,.4,0);lit(m,'#a8ffe8',.28,.58,.01,0,.41,.03);box(m,'#2a2436',.02,.56,.012,.02,.41,.036).rotation.z=.5;box(m,'#d8e4dc',.2,.4,.02,-.12,.6,.04).rotation.z=.12;
+  for(const x of[-L*.34,L*.3]){cyl(g,'#6a627a',.05,.12,x,.06,S*.28);for(let i=0;i<4;i++){strand(g,'#4a5a44',x,.1,S*.28,x+(rr()-.5)*.22,.26+rr()*.1,S*.28+(rr()-.5)*.16,.012);ball(g,'#8a6a8a',.026,x+(rr()-.5)*.2,.3,S*.28+(rr()-.5)*.14)}}
+  for(let i=0;i<5;i++)box(g,'#0c0a14',.3+rr()*.3,.006,.015,(rr()-.5)*L*.7,.004,(rr()-.3)*S*.6,rr()*3);floor(P,g,'#8affe0',2,0,0,.28,seed);aura(P,g,'#8affe0',1.1,L*.24,.5,-S*.2,seed)},
+ ghoul_larder(P,g,L,S,rr,seed){ // hooks, a butcher's block and what is left of dinner
+  cyl(g,'#2e1616',.7,.012,0,.006,0);for(const x of[-L*.38,L*.38])box(g,WOOD2,.06,.95,.06,x,.47,-S*.32);box(g,WOOD2,L*.84,.06,.06,0,.95,-S*.32);for(const x of[-.35,0,.35]){strand(g,'#8a8894',x,.93,-S*.32,x,.68,-S*.32,.01);const o=ball(g,x?'#8a4a40':'#a05a4a',.09,x,.55,-S*.32,.16);o.scale.z=.06;box(g,'#efe0c8',.02,.12,.02,x,.36,-S*.32)}
+  cyl(g,WOOD,.2,.22,L*.24,.11,S*.16);box(g,'#c8ccd8',.16,.1,.012,L*.24,.28,S*.16,.5);box(g,WOOD2,.09,.025,.025,L*.24+.11,.31,S*.13,.5);pHeap(g,-L*.24,S*.18,.26,14,rr,3);for(let i=0;i<4;i++)cyl(g,'#4a1418',.06+rr()*.07,.004,(rr()-.5)*L*.7,.014,(rr()-.3)*S*.6);floor(P,g,'#c04a3a',1.8,0,0,.22,seed)},
+ open_graves(P,g,L,S,rr,seed){ // two graves dug up, one still waiting, a lantern and a spade
+  grave(g,-L*.3,.05,0,rr,true);grave(g,0,.05,.05,rr,true);grave(g,L*.3,.05,-.06,rr,false);cyl(g,WOOD2,.016,.6,L*.14,.3,S*.32).rotation.z=.2;box(g,'#7a7880',.11,.14,.014,L*.14+.06,.06,S*.32);
+  pSkull(g,-L*.14,0,S*.32,1,.3);for(let i=0;i<6;i++)pBone(g,-L*.3+(rr()-.5)*.6,.03,S*.34+(rr()-.5)*.14,.15,0,rr()*3,0);cyl(g,'#3a3a4a',.03,.55,-L*.44,.27,-S*.36);lit(g,'#7dff9a',.05,.08,.05,-L*.44,.58,-S*.36);aura(P,g,'#7dff9a',1,-L*.44,.58,-S*.36,seed);floor(P,g,'#5aff8a',2.4,0,0,.24,seed)},
+ lich_sanctum(P,g,L,S,rr,seed){ // a ritual circle, a lectern with a chained book, black candles on skulls
+  cyl(g,'#1a1026',1.15,.016,0,.008,0);const ring=mesh(URune,emis('#8a4aff',1.4),1.05,1.05,1,0,.02,0,false);ring.rotation.x=-1.571;g.add(ring);for(let i=0;i<5;i++){const a=i*1.2566-1.571,b=a+2.513;strand(g,'#6a3ac0',Math.cos(a)*1.02,.02,Math.sin(a)*1.02,Math.cos(b)*1.02,.02,Math.sin(b)*1.02,.014);pSkull(g,Math.cos(a)*1.05,.01,Math.sin(a)*1.05,.9,-a+1.571);pCandle(P,g,Math.cos(a)*1.05,.13,Math.sin(a)*1.05,.08,.02,seed+i,'#2a2036',.45)}
+  box(g,'#3a2a50',.4,.1,.3,0,.05,-S*.36);box(g,'#4a3a60',.1,.42,.1,0,.3,-S*.36);const bk=new T.Group();bk.position.set(0,.55,-S*.35);bk.rotation.x=.4;g.add(bk);box(bk,'#2a1438',.42,.04,.28,0,0,0);for(const s of[1,-1])box(bk,'#e8dcc0',.18,.03,.24,s*.095,.03,0).rotation.z=s*.08;lit(bk,'#b07aff',.1,.005,.012,-.09,.055,-.05);lit(bk,'#b07aff',.12,.005,.012,.09,.055,.03);
+  for(const x of[-L*.4,L*.4]){for(let i=0;i<4;i++)box(g,['#5a2a3a','#2a3a5a','#3a4a2a','#4a3a5a'][i],.22,.05,.16,x,.025+i*.05,S*.36,rr());cyl(g,'#3a2e4c',.09,1,x,.5,-S*.38);lit(g,'#b07aff',.06,.1,.06,x,1.07,-S*.38,UO)}
+  aura(P,g,'#9a5aff',2,0,.6,0,seed);floor(P,g,'#8a4aff',3,0,0,.3,seed)},
+ coffin(P,g,L,S,rr,seed){ // the Vampire's own coffin, shut. game.js opens the lid (the 'lid' group) while he is out
+  box(g,'#3a3048',.86,.05,.5,0,.025,0);box(g,'#2a1418',.72,.2,.3,0,.15,0);box(g,'#8a1024',.64,.03,.23,0,.245,0);for(const x of[-.3,.3])box(g,'#d9a441',.03,.21,.31,x,.15,0);
+  const l=new T.Group();l.name='lid';l.userData.sub=true;l.position.set(0,.26,-.16);g.add(l);box(l,'#3a1a20',.76,.05,.34,0,.025,.16);box(l,'#d9a441',.03,.02,.24,-.06,.056,.16);box(l,'#d9a441',.16,.02,.03,-.12,.056,.16);
+  for(const x of[-.38,.38])pCandle(P,g,x,0,.32,.1,.02,seed+x*9,'#8a1024',.4);floor(P,g,'#ff1030',1.1,0,0,.3,seed)},
+ phylactery(P,g,L,S,rr,seed){ // a claimed relic bound to the Lich: chains, runes and a cage of bone around it
+  const ring=mesh(URune,emis('#8a4aff',1.4),.4,.4,1,0,.02,0,false);ring.rotation.x=-1.571;g.add(ring);for(let i=0;i<4;i++){const a=i*1.571+.785,x=Math.cos(a)*.34,z=Math.sin(a)*.34;box(g,'#2a2036',.1,.1,.1,x,.05,z,a);strand(g,BONEC,x,.08,z,x*.75,.5,z*.75,.03);strand(g,BONEC,x*.75,.5,z*.75,0,.8,0,.024);strand(g,'#8a8894',x,.12,z,x*.2,.36,z*.2,.012)}lit(g,'#b07aff',.05,.09,.05,0,.86,0,UO);
+  aura(P,g,'#9a5aff',1,0,.55,0,seed);floor(P,g,'#8a4aff',1.2,0,0,.36,seed)}
+});
+Object.assign(PROP_LABEL_Y,{devotee_cloister:.7,speaking_chamber:.9,scale_barracks:.9,egg_clutch:.7,drake_roost:.7,storm_dragon:1.2,frost_dragon:1.2,shadow_dragon:1.3,venom_dragon:1,wisp_hollow:.7,banshee_vault:.95,ghoul_larder:1.1,open_graves:.8,lich_sanctum:1.2,coffin:.6,phylactery:1});
 Object.assign(PROP_LABEL_Y,{elder_dragon:1.5,bone_throne:1.4,banner_hall:1.3,skeleton_legion:1.35,soul_siphon:1.15,lightning_coil:1.2,troll_cavern:1.05,armory:1.05,forge:1.15,infirmary:1.1});
 }
 function buildProp(p){
@@ -1143,9 +1202,9 @@ function setProps(list){ // [{plan,x,y,w,h,icon?}] rects in grid cells
  if(changed||dirty.size){collectLights();shadowDirty=true}
 }
 function animRise(dt){if(board.props)for(const e of board.props.values())if(e.rise!==undefined){e.rise+=dt/.5;const u=Math.min(1,e.rise),k=1+2.2*Math.pow(u-1,3)+1.2*Math.pow(u-1,2);e.g.scale.setScalar(Math.max(.001,k));shadowDirty=true;if(u>=1){e.g.scale.setScalar(1);delete e.rise}}}
-function propAt(cx,cy){ // root group of the room-plan prop covering grid cell (cx,cy)
- if(!board||!board.props)return null;for(const e of board.props.values()){const q=e.rect;if(q&&cx>=q.x&&cx<q.x+q.w&&cy>=q.y&&cy<q.y+q.h)return e.g}return null}
-function propReset(){if(board&&board.props)for(const e of board.props.values()){e.loose=false;e.g.scale.set(1,1,1);e.g.rotation.set(0,0,0);e.g.position.y=FY;e.g.visible=true;e.g.traverse(o=>{if(o.name==='captive'||o.name==='idol'||o.name==='boulderRock')o.visible=true;if(o.name==='cellDoor')o.rotation.y=0;if(o.name==='wallA'||o.name==='wallB')o.position.z=o.userData.z0})}} /* enemies: Closing Walls open again */
+function propAt(cx,cy,plan){ // root group of the room-plan prop covering grid cell (cx,cy)
+ if(!board||!board.props)return null;for(const e of board.props.values()){const q=e.rect;if(q&&(!plan||q.plan===plan)&&cx>=q.x&&cx<q.x+q.w&&cy>=q.y&&cy<q.y+q.h)return e.g}return null}
+function propReset(){if(board&&board.props)for(const e of board.props.values()){e.loose=false;e.g.scale.set(1,1,1);e.g.rotation.set(0,0,0);e.g.position.y=FY;e.g.visible=true;e.g.traverse(o=>{if(o.name==='captive'||o.name==='idol'||o.name==='boulderRock')o.visible=true;if(o.name==='cellDoor')o.rotation.y=0;if(o.name==='lid')o.rotation.x=0;if(o.name==='wallA'||o.name==='wallB')o.position.z=o.userData.z0})}} /* enemies: Closing Walls open again */
 function animProps(list,t,dt){
  for(const a of list){
   if(a.k==='glow')a.o.material.opacity=a.o.userData.op*(.8+.2*Math.sin(t*8+a.ph)+.06*Math.sin(t*21+a.ph));

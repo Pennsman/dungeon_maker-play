@@ -59,10 +59,10 @@ function attach(R,api){
   if(c('perk_ogre_hide')&&k==='ogre'){m.hp=m.max=r1(m.max*N.hide);P(m).trapK=N.hideTrap}
   if(c('perk_troll_grudge')&&k==='troll'){const p=P(m);p.grudge=0;p.g0={max:m.max,atk:m.atk}}
   if(c('perk_troll_immortal')&&k==='troll')P(m).immortal=true;
-  if(c('perk_hoard_pride')&&k==='dragon')P(m).hoard=true;
+  if(c('perk_hoard_pride')&&kindIs(k,{type:['dragon']}))P(m).hoard=true;
   if(c('perk_web_spinner')&&k==='spider')P(m).web=true;
   if(c('perk_slime_pet')&&kindIs(k,{type:['ooze']}))P(m).split=true;
-  if(c('perk_ancient_wyrm')&&k==='dragon'){P(m).sleepU=N.wyrmSleep;m.guard=2;wyrms.push(m)}
+  if(c('perk_ancient_wyrm')&&kindIs(k,{type:['dragon']})){P(m).sleepU=N.wyrmSleep;m.guard=2;wyrms.push(m)}
   if(c('perk_kraken_pool')&&k==='kraken'){P(m).lashT=0;krakens.push(m)}};
  /* ---- dungeon-wide units: the Fallen Champion at the entrance ---- */
  const mkUnit=(o,home,x,z,hp,early)=>{const m=api.mkMinion(Object.assign({id:'m'+M.length,lair:-1,smart:false},o),home);m.hp=m.max=hp;

@@ -59,14 +59,14 @@ function buzz(k){if(armed&&hapOn()&&navigator.vibrate)try{navigator.vibrate(BUZZ
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(b&&!b.disabled)buzz('tap')},true);
 
 /* ---------- rendered art: props, minions and heroes photographed by the 3D engine, one per frame, kept as small JPEGs ---------- */
-const art=new Map(),queue=[],DRESS={drake_roost:['#3ac07a',.6,.72],elder_dragon:['#ffc23a',.45,1.15]};let pumping=false;
+const art=new Map(),queue=[];let pumping=false;
 function shootPlan(p){
  const prop=p.type==='relic'?'relic':R3.hasProp(p.id)?p.id:p.look||p.id;let o;
  if(p.site==='hall')o={w:3,h:1,walls:[0,2],az:.5};else if(p.site==='arrows')o={w:3,h:1,side:0,walls:[0],az:.35};else if(p.site==='deadend')o={w:1,h:1,dir:2,walls:[0,1,3],az:.4};
  else{const d=planDims(p);o={w:Math.max(d.w,d.h),h:Math.min(d.w,d.h),walls:[0,3]}}
  o.plan=prop;o.actors=[];o.zoom=1.25;
- if(p.type==='lair'){const n=Math.min(2,lairSpec(p).n);for(let i=0;i<n;i++){const a=Actors.create(p.k),d=DRESS[p.id];if(d){a.tint(d[0],d[1]);a.group.scale.multiplyScalar(d[2])}
-   const big=a.height>.7,x=n>1?(i?1:-1)*o.w*.2:o.w*.12;if(!big)a.group.scale.multiplyScalar(1.35);if(p.k==='drip'){a.awake=false;a.place(x,0,.4,.6)}else a.place(x,o.h/2-(big?.35:.24),.4);o.actors.push(a)}}
+ if(p.type==='lair'){const n=Math.min(2,lairSpec(p).n);for(let i=0;i<n;i++){const a=Enemies.dress(Actors.create(p.k),p,null);
+   const big=a.height>.7,x=n>1?(i?1:-1)*o.w*.2:o.w*.12;if(!big)a.group.scale.multiplyScalar(1.35);if(p.k==='drip'){a.awake=false;a.place(x,0,.4,.6)}else if(p.k==='egg')a.place(0,0,.4,.05);else a.place(x,o.h/2-(big?.35:.24),.4);o.actors.push(a)}}
  return shoot(o,300,210)}
 const shootHero=c=>shoot({w:1,h:1,walls:[],actors:[Actors.createHero(c).place(0,0,.25)],zoom:3.1,el:.2,az:0,floor:false},160,160);
 function shoot(o,w,h){try{return R3.snapshot(o,w,h)}finally{for(const a of o.actors||[])a.dispose()}}

@@ -10,7 +10,7 @@ var Enemies=(function(){
 const DATA=ENEMY_DATA,THEMES={};for(const t of DATA.types)THEMES[t.id]={n:t.name,col:t.color};
 const TYPES=['beast','undead','goblinoid','giant','demon','ooze','monster','dragon'],SIZES=['small','medium','large'];
 /* the hidden type per kind (perks and the engine: undead, beasts that stay home...). Kinds not listed are plain monsters */
-const KIN={skeleton:'undead',ghost:'undead',vampire:'undead',goblin:'goblinoid',sniper:'goblinoid',shaman:'goblinoid',ogre:'giant',troll:'giant',dragon:'dragon',imp:'demon',cube:'ooze',slime:'ooze',drip:'ooze',greatslime:'ooze',midslime:'ooze',
+const KIN={skeleton:'undead',ghost:'undead',vampire:'undead',wisp:'undead',banshee:'undead',ghoul:'undead',gravecaller:'undead',lich:'undead',drake:'dragon',goblin:'goblinoid',sniper:'goblinoid',shaman:'goblinoid',ogre:'giant',troll:'giant',dragon:'dragon',imp:'demon',cube:'ooze',slime:'ooze',drip:'ooze',greatslime:'ooze',midslime:'ooze',
  rat:'beast',bat:'beast',wolf:'beast',spider:'beast',minotaur:'beast',kraken:'beast',bear:'beast',basilisk:'beast',chimera:'beast',hydra:'beast'};
 /* MIN: hp1 = HP of one minion exactly as written, atk = attack per second (one blow = atk x rate); lairSpec multiplies both by MINION_BUFF.
    The first lair gives the kind its footprint and needs. look = the kind whose body a new enemy borrows until it has its own model (actors.js) */
@@ -30,7 +30,19 @@ const SPEC={
  minotaur:{dur:.95,su:.58,r:.2,charge:{min:1.6,spd:2.2,mult:2,kb:.9,stun:1,cd:8},smart:false},
  cube:{dur:1.1,su:.6,r:.3,engulf:{stun:2.5,gold:15},smart:false},
  medusa:{dur:.8,su:.55,r:.11,gaze:{rng:4,min:0,cd:7,stun:3,wind:.6}},
- vampire:{dur:.75,su:.55,r:.13,leech:.5,summon:{k:'bat',n:3,hp:.5}},
+ /* Undead. coffin / phyl: see stepVampire and stepLich; once = its lair never brings it back by itself */
+ vampire:{dur:.55,su:.5,r:.13,leech:.5,smart:false,once:true,coffin:{flee:.25,heal:.04,fly:2.2}},
+ wisp:{dur:.5,su:.5,r:.07,ghost:true,dodge:.5,fly:true,leech:1},
+ banshee:{dur:.7,su:.55,r:.11,ghost:true,fly:true,scream:{cd:12,rng:4,stun:2.5}},
+ ghoul:{dur:.5,su:.5,r:.12,smart:false,eat:{at:.6,heal:.5,chew:1.5,cd:6}},
+ gravecaller:{dur:1,su:.6,r:.12,calm:1,raise:{k:'skeleton',cd:6,max:4}},
+ lich:{dur:1,su:.6,r:.13,ranged:'bolt',rng:4,smart:false,once:true,sweep:{name:'Soul Blast',hits:3,share:.7},phyl:{hp:90,wait:6,loss:.1,max:9}},
+ /* Draconic. blood = it drank the silver blood: its blows carry the dragon's element (ELEMENTS); everyone else of the type only gets the resistance */
+ devotee:{dur:.6,su:.55,r:.1,earn:1.5},
+ bloodspeaker:{dur:.9,su:.6,r:.11,ranged:'bolt',rng:3.5,blood:true,mend:{cd:6,hp:10}},
+ scaleguard:{dur:.75,su:.55,r:.15,armor:2,blood:true},
+ egg:{dur:.5,su:.5,r:.12,calm:2,smart:false,shell:true},
+ drake:{dur:1.1,su:.55,r:.22,ranged:'fire',rng:2.2,blood:true},
  /* Murk */
  slime:{dur:.7,su:.55,r:.12,ooze:{r:1.3,slow:.5,dur:4}},
  gloom:{dur:.5,su:.5,r:.08,shade:{lit:.15,dark:.5}},
@@ -51,18 +63,37 @@ const SPEC={
  crawler:{dur:1.2,su:.6,r:.3,smart:false,sweep:{name:'Flailing Scrap',hits:2,share:1},charge:{min:1.6,spd:2,mult:1.5,kb:1,stun:1,cd:10},crew:{k:'goblin',n:4}},
  kobold:{dur:.5,su:.5,r:.08},
  kraken:{dur:.9,su:.6,r:.3,sweep:{name:'Tentacles',hits:2,share:1},smart:false}, // perks batch B
+ dragon:{blood:true},
  // the originals: only their mechanics (their animation stats stay in raid.js AK)
  ogre:{sweep:{name:'Sweep',hits:2,share:1},kb:.8},
  troll:{regen:1,rock:{rng:3.5,min:1.2,stun:1.5,hits:4,share:1,wind:.7}}};
 const BASE={skeleton:{dur:.75,su:.55,r:.1},goblin:{dur:.5,su:.5,r:.09},ogre:{dur:1.05,su:.6,r:.22},troll:{dur:.95,su:.58,r:.22},dragon:{dur:1.3,su:.55,r:.3}}, // kinds whose animation stats raid.js already has (here for the enemies that borrow their body)
  SPEED={},ABOUT={};
 for(const d of DATA.enemies){SPEED[d.id]=d.speed;ABOUT[d.id]=d.ability;if(!BASE[d.id]&&!SPEC[d.id]){const b=BASE[d.look]||SPEC[d.look]||BASE.skeleton;SPEC[d.id]={dur:b.dur,su:b.su,r:b.r}}} // a new enemy: plain blows until its ability is built here
+/* the dragon's element. Everyone of the Draconic type shares the resistance (res); those with the blood also carry the element in their blows (hit).
+   hide = tint of the dragon itself [colour, amount] (null = the model's own red), col = colour of its breath and of the tint on its followers */
+const ELEMENTS={
+ fire:{n:'Fire',icon:'🔥',col:'#ff6a1a',hide:null,res:'takes half damage from fireballs',hit:'sets heroes on fire: 2 damage per second for 3 s'},
+ lightning:{n:'Lightning',icon:'⚡',col:'#7ac8ff',hide:['#3a6ae0',.7],res:'takes half damage from magic bolts',hit:'arcs to one more hero nearby for half damage'},
+ ice:{n:'Ice',icon:'❄️',col:'#a8e8ff',hide:['#5fb8ea',.75],res:'takes half damage from arrows',hit:'slows heroes to 60% speed for 2 s'},
+ shadow:{n:'Shadow',icon:'🌑',col:'#a060ff',hide:['#1a1436',.9],res:'dodges a fifth of all attacks',hit:'clouds heroes\' eyes: they miss 30% of their blows for 3 s'},
+ venom:{n:'Venom',icon:'☣️',col:'#8aff3a',hide:['#3a9a2a',.7],res:'poisons whoever strikes it up close',hit:'poisons heroes'},
+ gold:{n:'Gold',icon:'🪙',col:'#ffd040',hide:['#ffc23a',.45],res:'takes 1 less damage from every hit',hit:'knocks up to 5 gold out of a hero\'s bag, back onto your floor'}};
+const elementText=el=>{const e=ELEMENTS[el];return e?`${e.icon} ${e.n}: every Draconic creature in the dungeon ${e.res}. A blow from one with the blood ${e.hit}.`:''};
+/* how a lair's creatures are dressed: [tint, amount, scale] or null. el = the element of the dungeon's dragon, if there is one (game.js, ui.js, plans.html) */
+const lookOf=(p,el)=>{if(!p||p.type!=='lair')return null;const e=ELEMENTS[p.element||el];
+ if(p.k==='dragon')return e&&e.hide?[e.hide[0],e.hide[1],p.element==='gold'?1.15:1.05]:['#000000',0,1.05];
+ if(p.k==='drake')return e&&e.hide?[e.hide[0],e.hide[1],.66]:e?['#000000',0,.66]:['#c8d4e6',.7,.66];
+ return e&&(MIN[p.k]||{}).theme==='dragons'&&p.k!=='egg'?[e.col,.16,1]:null};
+/* put that dress on an actor (actors.js), and give a breath, bolt or spark the colour of the element */
+const dress=(a,p,el)=>{const d=lookOf(p,el),e=ELEMENTS[p&&p.element||el];if(d){if(d[1])a.tint(d[0],d[1]);if(d[2]!==1){a.group.scale.multiplyScalar(d[2]);a.height*=d[2];a.radius*=d[2]}}if(e&&d&&!(p.k==='dragon'||p.k==='drake')||e&&e.hide)a.elCol=d?e.col:null;return a};
 /* lair plans, and the Closing Walls trap. A lair is dealt as a card only if `dealt`; the starter lairs (CAMP.stdPlans) are in every hand's pool while they stay common */
 const NEWPLANS2=[
  TR('closing_walls','Closing Walls','🗜️',1,2,{},'rare',{site:'hall',en:'walls',dps:5,dur:5,rearm:15,slow:.5,dmg:25,prop:'two spiked walls on rails',
   desc:'Needs a hallway: 2 or more tiles in a line with walls on both long sides. When a hero steps in, the walls grind shut for 5 s: 5 damage per second to every hero inside, who also move at half speed. The walls reset 15 s later.'})];
 for(const d of DATA.enemies)for(const l of d.lairs){const need={};for(const k of SKEYS)if(l.need[k])need[k]=l.need[k];
  const p={id:l.id,type:'lair',k:d.id,name:l.name,icon:l.icon,w:l.w,h:l.h,need,rarity:l.rarity,desc:'',n:l.count,per:l.per,cap:l.extra,prop:l.prop};if(l.hp)p.hp1=l.hp;if(l.atk)p.atk=l.atk;if(l.look)p.look=l.look;
+ if(l.element)p.element=l.element;if(l.hatches)p.hatches=l.hatches;const sp=SPEC[d.id]||{};if(sp.coffin)p.anchor='coffin';if(sp.phyl)p.anchor='relic'; // core.js: the dragon, its eggs, coffins and phylacteries
  const std=CAMP.stdPlans.indexOf(l.id);if(std>=0&&(!l.dealt||l.rarity!=='common'))CAMP.stdPlans.splice(std,1);
  if(l.dealt&&!CAMP.stdPlans.includes(l.id))NEWPLANS2.push(p);else PLANS[p.id]=p}
 for(const p of NEWPLANS2){NEWPLANS.push(p);PLANS[p.id]=p;POOL.push(p.id)}
@@ -73,12 +104,12 @@ const kindInfo=k=>{const m=MIN[k]||{};return{type:m.type||'monster',size:m.size|
    dress(m) ready() step() held(u) pre(u,t) hit(u,tgs,d) loot(h,rid) respawn(m)   and the status API for perks: stun slow burn knock heal reveal spawn */
 function attach(R,api){
  const ev=api.ev,rnd=api.rnd,M=api.M,H=api.H,now=api.now,M_max=Math.max,M_min=Math.min,hyp=Math.hypot,r1=v=>Math.round(v*10)/10,r2=v=>Math.round(v*100)/100,rd=Math.round;
- let on=false;const shots=[],walls=[],mech=[],shamans=[],devils=[],hunters=[],dark=new Set()/* rooms a Blind Hunter has emptied of light */,cureT=new Map(),fxu=new Set(),lit=[]; // mech = units with a kind mechanic; fxu = units with a live status
+ let on=false;const shots=[],walls=[],mech=[],shamans=[],devils=[],hunters=[],dark=new Set()/* rooms a Blind Hunter has emptied of light */,cureT=new Map(),fxu=new Set(),lit=[],EL=typeof dragonEl==='function'?dragonEl():null,marks=[]/* coffins and phylacteries heroes can smash */,eaten=new Map(); // mech = units with a kind mechanic; fxu = units with a live status
  const fxOf=u=>u.fx||(u.fx={stun:0,slowK:1,slowU:0,burnD:0,burnU:0,burnN:0,burnOn:false,blindU:0,blindP:0,stone:false,stoneT:0,rootU:0,slowWhy:'',kbx:0,kbz:0,kbT:0});
  /* ---- the status API (seconds). Every status ends by itself; none stack: a new one keeps the stronger / longer ---- */
  const stun=(u,s,by,why)=>{if(!u.alive)return;const f=fxOf(u),T=now();if(T+s>f.stun)f.stun=T+s;u.swing=null;if(u.anim!=='die')api.setAnim(u,'hit',M_min(.6,s));fxu.add(u);on=true;ev('status',{who:u.id,k:why||'stun',dur:r2(s),by:by?by.id:null})};
  const slow=(u,k,s,by,why)=>{if(!u.alive)return;const f=fxOf(u),T=now();if(T>=f.slowU||k<=f.slowK){f.slowK=k;f.slowWhy=why||'slow'}f.slowU=M_max(f.slowU,T+s);fxu.add(u);on=true;ev('status',{who:u.id,k:why||'slow',dur:r2(s),mult:k,by:by?by.id:null})};
- const burn=(u,dps,s,by)=>{if(!u.alive)return;const f=fxOf(u),T=now();if(T>=f.burnU)f.burnN=T+1;f.burnD=M_max(dps,T<f.burnU?f.burnD:0);f.burnU=M_max(f.burnU,T+s);fxu.add(u);on=true;
+ const burn=(u,dps,s,by)=>{if(!u.alive||u.el==='fire')return;const f=fxOf(u),T=now();if(T>=f.burnU)f.burnN=T+1;f.burnD=M_max(dps,T<f.burnU?f.burnD:0);f.burnU=M_max(f.burnU,T+s);fxu.add(u);on=true;
   if(!f.burnOn){f.burnOn=true;ev('status',{who:u.id,k:'burn',dur:r2(s),dps,by:by?by.id:null})}};
  /* a blinded unit misses each blow with chance p. quiet = no event (an aura refreshing itself) */
  const blind=(u,p,s,by,why)=>{if(!u.alive)return;const f=fxOf(u),T=now(),was=T<f.blindU;f.blindP=was?M_max(f.blindP,p):p;f.blindU=M_max(f.blindU,T+s);fxu.add(u);on=true;if(!was)ev('status',{who:u.id,k:why||'blind',dur:r2(s),by:by?by.id:null})};
@@ -90,37 +121,39 @@ function attach(R,api){
  const stoned=u=>u.fx!==null&&u.fx.stone,rooted=u=>u.fx!==null&&now()<u.fx.rootU;
  const petrify=(u,by)=>{if(!u.alive||stoned(u))return;const f=fxOf(u);f.stone=true;f.stoneT=now();u.swing=null;u.tgt=null;u.tgtId=null;api.setAnim(u,'hit',.4);fxu.add(u);on=true;ev('status',{who:u.id,k:'petrify',dur:0,by:by?by.id:null})};
  /* raid.js, once per step for every healer: every CURE_CD s it cleanses one hero in its room of every curse, poison, fire, web and slow (not of being held or knocked about) */
- const CURE_CD=8,CURABLE=['slow','web','hex'];
+ const CURE_CD=8,CURABLE=['slow','web','hex','chill'];
  const canCure=h=>h.alive&&!h.out&&h.c&&h.c.heal>0&&!h.hush&&!stoned(h);
  const cure=h=>{const T=now();if(!canCure(h)||h.room<0||T<(cureT.get(h.id)||0)||(h.fx!==null&&T<h.fx.stun))return;let t=null,b=0;
   for(const x of H){if(!api.inside(x)||x.room!==h.room||x===h&&stoned(h))continue;const f=x.fx,v=f!==null&&f.stone?(T-f.stoneT>=1.5?9:0):(x.poisonLeft>0?3:0)+(f!==null?(T<f.burnU?2:0)+(T<f.slowU&&CURABLE.includes(f.slowWhy)?1.5:0)+(T<f.blindU?1:0):0);if(v>b){b=v;t=x}}
   if(!t)return;cureT.set(h.id,T+CURE_CD);const f=t.fx,was=stoned(t);t.poisonLeft=0;t.poisoned=false;if(f!==null){f.stone=false;f.burnU=0;f.burnD=0;f.burnOn=false;f.blindU=0;if(CURABLE.includes(f.slowWhy))f.slowU=0}
   ev('cleanse',{who:h.id,target:t.id,room:h.room,stone:was})};
- const held=u=>{const f=u.fx;if(f===null||!(f.stone||now()<f.stun))return false;if(u.swing)u.swing=null;return true};
+ const held=u=>{if(u.ab!==null&&u.ab.eat)return true;const f=u.fx;if(f===null||!(f.stone||now()<f.stun))return false;if(u.swing)u.swing=null;return true};
  /* damage from a mechanic (not a normal blow): heroes may die ('why'), minions may fall */
  const hurt=(u,d,by,why)=>{if(!u.alive)return 0;if(u.side==='h'){api.hurtH(u,d,why||'monster');if(u.alive&&by)api.onHit(u,by)}else if(u.side==='m'){d=api.hurtM(u,d);api.fallM(u,why||'hero')}return d};
  /* ---- kinds ---- */
- const dress=m=>{const s=SPEC[m.k];if(SPEED[m.k])m.kf=SPEED[m.k]/1.5;if(!s)return;on=true;m.mech=s;m.ab={used:false,next:0,charging:false,grab:false,regT:1,sum:0,rage:false,heads:0};mech.push(m);
+ const dress=m=>{const s=SPEC[m.k];if(SPEED[m.k])m.kf=SPEED[m.k]/1.5;if(!s)return;if(s.calm)m.calm=s.calm;if(s.armor)m.armor=s.armor;if(s.coffin)m.guard=2;if(EL&&MIN[m.k].theme==='dragons'){m.el=EL;if(EL==='gold')m.armor=(m.armor||0)+1}on=true;m.mech=s;m.ab={used:false,next:0,charging:false,grab:false,regT:1,sum:0,rage:false,heads:0};mech.push(m);
   if(!BASE[m.k]){m.dur=s.dur;m.su=s.su;m.r=s.r}
   if(s.dodge)m.dodge=s.dodge;if(s.fly)m.fly=true;if(s.ghost)m.mode=3;if(s.smart===false)m.smart=false;
   if(s.ranged){m.ranged=s.ranged;m.rng=s.rng}if(s.mob)shamans.push(m);if(s.gust)devils.push(m);if(s.snuff)hunters.push(m);if(s.shade)m.dodge=roomIsLit(m.home)?s.shade.lit:s.shade.dark;
   if(s.heads){m.ab.heads=s.heads.n;m.aoe={name:'Many Heads',hits:s.heads.n,share:s.heads.share}}
+  if(m.el==='shadow')m.dodge=M_max(m.dodge,.2);
   if(s.sweep&&!m.aoe)m.aoe=Object.assign({},s.sweep);
   if(s.hide){m.hid=true;m.visible=false}};
- const ready=()=>{for(const m of mech)if(m.mech.hide){const l=api.lairs[m.lair];if(!l)continue;const q=l.rect,n=m.mech.drop?l.mins.length:1,k=n>1?(l.mins.indexOf(m)+.5)/n-.5:0,x=q.x+q.w/2+(q.w>=q.h?k*q.w:0),z=q.y+q.h/2+(q.w>=q.h?0:k*q.h);m.x=m.px=x;m.z=m.pz=z;m.homePt={x,z};m.yaw=0}};
+ const ready=()=>{for(const m of mech)if(m.mech.hide){const l=api.lairs[m.lair];if(!l)continue;const q=l.rect,n=m.mech.drop?l.mins.length:1,k=n>1?(l.mins.indexOf(m)+.5)/n-.5:0,x=q.x+q.w/2+(q.w>=q.h?k*q.w:0),z=q.y+q.h/2+(q.w>=q.h?0:k*q.h);m.x=m.px=x;m.z=m.pz=z;m.homePt={x,z};m.yaw=0}else if(m.mech.coffin||m.mech.phyl)bury(m)};
  const reveal=(m,by)=>{if(!m.hid||!m.alive)return;m.hid=false;m.visible=true;m.ab.grab=true;ev('reveal',{who:m.id,room:m.room,by:by?by.id:null,x:r2(m.x),z:r2(m.z)});if(!by||!api.inside(by))return;api.engage(m,by,'hit',true);
   const dr=m.mech.drop;if(dr&&hyp(by.x-m.x,by.z-m.z)<1.2){m.ab.grab=false;const d=api.takeHit(by,r1(m.atk*m.rate*api.multAt(m.room)*dr.mult));ev('attack',{who:m.id,target:by.id,room:m.room,dmg:d,hp:M_max(0,rd(by.hp)),aoe:'Drop'}); // it lands on their head
    if(by.hp<=0)api.killHero(by,'monster');else{api.onHit(by,m);stun(by,m.mech.grab,m,'splat');blind(by,dr.miss,dr.dur,m)}}};
- const respawn=m=>{if(!m.mech)return;m.ab.used=false;m.ab.charging=false;m.ab.sum=0;m.ab.next=0;m.ab.latch=null;m.fx=null;if(m.ab.rage){m.ab.rage=false;m.atk/=m.mech.rage.mult}
+ const respawn=m=>{if(!m.mech)return;m.ab.eat=null;m.ab.used=false;m.ab.charging=false;m.ab.sum=0;m.ab.next=0;m.ab.latch=null;m.fx=null;if(m.ab.rage){m.ab.rage=false;m.atk/=m.mech.rage.mult}
   if(m.mech.heads&&m.ab.heads!==m.mech.heads.n){m.ab.heads=m.mech.heads.n;m.aoe.hits=m.ab.heads;ev('heads',{who:m.id,n:m.ab.heads})}if(m.mech.hide){m.hid=true;m.visible=false;m.x=m.px=m.homePt.x;m.z=m.pz=m.homePt.z}};
  /* a summoned minion (vampire bats): a lair-less minion that fights at once and never respawns */
- const spawn=(by,k,n,hpK,why)=>{const out=[],mk=MIN[k];for(let i=0;i<n;i++){const a=i/n*6.283+rnd(),x=by.x+Math.cos(a)*.35,z=by.z+Math.sin(a)*.35,
+ const spawn=(by,k,n,hpK,why)=>{const out=[],mk=MIN[k];for(let i=0;i<n;i++){const a=i/n*6.283+rnd(),x0=by.x+Math.cos(a)*.35,z0=by.z+Math.sin(a)*.35,clear=api.sees(by,{x:x0,z:z0}),x=clear?x0:by.x,z=clear?z0:by.z,
    m=api.mkMinion({id:'m'+M.length,lair:-1,k,name:mk.name,icon:mk.icon,atk:buffed(mk.atk),guard:M_max(1,by.guard),smart:false},by.home);
    m.hp=m.max=M_max(1,rd(buffed(mk.hp1||mk.hp*.5)*(hpK||1)));m.x=m.px=x;m.z=m.pz=z;m.homePt={x:by.homePt.x,z:by.homePt.z};m.home=by.home;m.base=by.home;m.idle={st:'rest',t:.5,poi:null,visit:false};
    M.push(m);R.units.push(m);out.push(m.id)}
   ev('summon',{who:by.id,k,units:out,room:by.room,why:why||'call'});return out};
  /* raid.js fallM: the Great Slime splits (and splits again), goblins tumble out of a wrecked War Crawler. The little copies of the Pet Slime card do not split further */
  const fall=m=>{const s=m.mech;if(!s)return;
+  if(s.shell){const l=api.lairs[m.lair];if(l){l.alive=false;api.lost.push({pi:l.pi,why:'The heroes broke your Silverblood Egg.'})}ev('eggBroken',{who:m.id,room:m.room,x:r2(m.x),z:r2(m.z)})}
   if(s.ooze){const hit=H.filter(h=>api.inside(h)&&hyp(h.x-m.x,h.z-m.z)<=s.ooze.r&&api.sees(m,h));ev('ooze',{who:m.id,room:m.room,x:r2(m.x),z:r2(m.z),r:s.ooze.r,heroes:hit.map(h=>h.id)});for(const h of hit)slow(h,s.ooze.slow,s.ooze.dur,m,'slow')}
   if(m.pb&&m.pb.child)return;if(s.split)spawn(m,s.split.k,s.split.n,1,'split');if(s.crew)spawn(m,s.crew.k,s.crew.n,1,'crew')};
  /* raid.js strike: a living shaman spurs on the rest of the Horde, living or fighting in its room or a room joined to it (a room holds one lair, so its mob lives next door) */
@@ -156,7 +189,68 @@ function attach(R,api){
  const chargeChk=u=>{const s=u.mech,ab=u.ab,T=now(),t=u.tgt;if(!s.charge||!u.visible||u.swing||held(u))return;const c=s.charge; // decided even while the minion is still reacting (think), its first engagement is always a charge, later ones need a run-up of c.min tiles
   if(ab.charging&&(!t||!api.inside(t))){ab.charging=false}
   if(!ab.charging&&t&&api.inside(t)&&T>=ab.next&&(!ab.used||hyp(t.x-u.x,t.z-u.z)>c.min)&&api.sees(u,t)){ab.charging=true;ab.used=true;ab.next=T+c.cd;ev('charge',{who:u.id,target:t.id})}};
+ /* ---- Draconic: the element in the blood ---- */
+ const poison=h=>{if(!h.alive||h.side!=='h')return;h.poisonLeft=POISON_TICKS;h.poisonT=1;if(!h.poisoned){h.poisoned=true;ev('status',{who:h.id,k:'venom',dur:POISON_TICKS,by:null})}};
+ const elHit=(u,tgs,d)=>{const e=u.el,t=tgs[0];
+  if(e==='lightning'){let v=null,b=1.2;for(const h of H)if(!tgs.includes(h)&&api.inside(h)){const q=hyp(h.x-t.x,h.z-t.z);if(q<b&&api.sees(t,h)){b=q;v=h}}
+   if(v){const x=api.takeHit(v,r1(d*.5));ev('attack',{who:u.id,target:v.id,room:v.room,dmg:x,hp:M_max(0,rd(v.hp)),aoe:'Arc'});if(v.hp<=0)api.killHero(v,'monster');else api.onHit(v,u)}return}
+  for(const h of tgs){if(!h.alive)continue;
+   if(e==='fire')burn(h,2,3,u);else if(e==='ice')slow(h,.6,2,u,'chill');else if(e==='shadow')blind(h,.3,3,u,'cloud');else if(e==='venom')poison(h);
+   else if(e==='gold'){const a=M_min(h.carry||0,5),rid=h.room>=0?h.room:u.room;if(a>0&&rid>=0){h.carry-=a;api.loot[rid]+=a;api.pileSet(rid);ev('absorb',{who:u.id,target:h.id,amount:rd(a),room:rid,gold:true})}}}};
+ /* raid.js strike: how much of hero u's blow gets through to m */
+ const ward=(u,m)=>{const e=m.el;if(!e)return 1;const fb=u.aoe&&u.aoe.name==='Fireball';
+  if(e==='fire')return fb?.5:1;if(e==='lightning')return u.ranged==='bolt'&&!fb?.5:1;if(e==='ice')return u.ranged==='arrow'?.5:1;if(e==='venom'&&!u.ranged)poison(u);return 1};
+ /* raid.js killHero: Devotees who see a hero fall are given the blood */
+ const heroDied=(h,rid)=>{for(const m of mech)if(m.mech.earn&&m.alive&&!m.ab.blood&&m.room===rid){const k=m.mech.earn;m.ab.blood=true;m.max=r1(m.max*k);m.hp=m.max;m.atk=r2(m.atk*k);ev('blood',{who:m.id,room:rid})}};
+ /* ---- Undead ---- */
+ const hallAt=c=>{const t=c>=0?G.grid[c]:null;if(!t||t.e.includes('entrance'))return false;const w=t.e.map(solidEdge);return w[0]&&w[2]||w[1]&&w[3]};
+ /* the Ghoul: hurt, it leaves the fight for a corpse close by and eats it */
+ const NOFLESH=['undead','ooze'],BLOODLESS=['mimic','gloom','dustdevil','crawler','egg'];
+ const flesh=x=>x.side==='h'?!(x.fx!==null&&x.fx.stone):x.side==='m'&&!x.risen&&!NOFLESH.includes((MIN[x.k]||{}).type)&&!BLOODLESS.includes(x.k);
+ const corpse=u=>{let b=null,bd=1e9;for(const x of R.units){if(x.alive||x.side==='x'||x.out||eaten.get(x)===x.deadT||!flesh(x))continue;if(x.room!==u.room&&!(api.nbRoom[u.room]&&api.nbRoom[u.room].has(x.room)))continue;const d=hyp(x.x-u.x,x.z-u.z);if(d<bd){bd=d;b=x}}return b};
+ const stepEat=(u,s)=>{const ab=u.ab,T=now();
+  if(!ab.eat){if(u.hp<u.max*(u.tgt?s.at:1)&&T>=ab.next&&u.room>=0&&!held(u)&&!u.swing){const c=corpse(u);if(c){ab.eat={c,d:c.deadT,t:0,until:T+7};u.swing=null;u.thinkT=0}}return}
+  const e=ab.eat,c=e.c;if(c.alive||c.deadT!==e.d||eaten.get(c)===e.d||T>e.until||(u.fx!==null&&(u.fx.stone||T<u.fx.stun))){ab.eat=null;ab.next=T+1;return}
+  if(e.t<=0&&hyp(c.x-u.x,c.z-u.z)>.34){api.run(u,c.x,c.z,1.2);return}
+  if(e.t<=0){e.t=T+s.chew;api.faceTo(u,c.x,c.z);api.setAnim(u,'poke',s.chew);ev('eat',{who:u.id,target:c.id,room:u.room,dur:s.chew,x:r2(c.x),z:r2(c.z)});return}
+  if(T>=e.t){eaten.set(c,e.d);ab.eat=null;ab.next=T+s.cd;heal(u,r1(u.max*s.heal),'corpse');ev('eaten',{who:u.id,target:c.id})}};
+ /* coffins and phylacteries: the cell the placement holds (core.js q.at), or the lair itself when there is none */
+ const bury=m=>{const l=api.lairs[m.lair];if(!l)return;const h=api.hosts.find(h=>h.pi===l.pi),at=h&&h.pl.at,q=l.rect,N=G.N,x=at===undefined?q.x+q.w/2:at%N+.5,z=at===undefined?q.y+q.h/2:((at/N)|0)+.5,rid=at===undefined?l.room:G.an.roomOf[at];
+  const k={kind:m.mech.coffin?'coffin':'phyl',u:m,x,z,rid,cell:at,pi:l.pi,rect:at===undefined?q:{x:at%N,y:(at/N)|0,w:1,h:1},broken:false,tries:0};
+  if(k.kind==='phyl'){k.hp=k.max=m.mech.phyl.hp;m.ab.returns=0;m.ab.base=null;m.ab.wait=0}marks.push(k);m.ab.mark=k;m.ab.st='rest';hide(m)};
+ const hide=m=>{const k=m.ab.mark;m.hid=true;m.visible=false;m.ab.st='rest';m.x=m.px=k.x;m.z=m.pz=k.z;m.room=k.rid;m.swing=null;m.tgt=null;m.tgtId=null;m.path=null;m.thinkT=0;m.fx=null;m.ab.latch=null};
+ const show=(m,room,x,z)=>{m.hid=false;m.visible=true;m.ab.st='out';m.x=m.px=x;m.z=m.pz=z;m.room=room;m.path=null;m.tgt=null;m.tgtId=null;m.job={kind:'idle',room};m.idle={st:'rest',t:.5,poi:null,visit:false};m.thinkT=.5;m.fightT=now()};
+ /* the Vampire: rest (in the coffin, healing) -> out (marching on the heroes) -> bats (flying home, untouchable) -> rest ... */
+ const flee=m=>{m.ab.st='bats';m.ab.since=now();m.hid=true;m.visible=false;m.swing=null;m.tgt=null;m.tgtId=null;m.thinkT=0;m.path=null;m.fx=null;m.hp=M_max(1,m.hp);ev('bats',{who:m.id,room:m.room,x:r2(m.x),z:r2(m.z)})};
+ const stepVampire=(m,c)=>{const ab=m.ab,k=ab.mark,T=now();if(!k)return;
+  if(ab.st==='out'){if(m.hp<=m.max*c.flee)flee(m);return}
+  if(ab.st==='bats'){if(hyp(k.x-m.x,k.z-m.z)<.3||T-ab.since>25){hide(m);ev('coffin',{who:m.id,room:k.rid,state:'rest',x:r2(k.x),z:r2(k.z)})}else api.run(m,k.x,k.z,c.fly/(m.kf*1.5));return}
+  m.x=m.px=k.x;m.z=m.pz=k.z;if(m.hp<m.max)m.hp=M_min(m.max,m.hp+m.max*c.heal*api.DT);
+  if(m.hp>=m.max&&H.some(api.inside)){show(m,k.rid,k.x,k.z);ev('coffin',{who:m.id,room:k.rid,state:'rise',x:r2(k.x),z:r2(k.z)})}};
+ /* the Lich: waits in its phylactery, appears wherever heroes stand in an undead room, and comes back from every death a tenth weaker */
+ let crypts=null;const undeadRooms=()=>crypts||(crypts=new Set(api.lairs.filter(l=>l.mins[0]&&MIN[l.mins[0].k].theme==='undead').map(l=>l.room)));
+ const haunt=m=>{for(const s of api.S)if(s.spawned&&s.alive&&!s.done&&s.focus>=0&&(undeadRooms().has(s.focus)||s.focus===m.ab.mark.rid))return s.focus;return-1};
+ const appear=(m,r,x,z)=>{show(m,r,x,z);m.home=m.base=m.post=r;m.homePt={x,z};ev('lich',{who:m.id,state:'come',room:r,x:r2(x),z:r2(z),n:m.ab.returns})};
+ const stepLich=(m,c)=>{const ab=m.ab,k=ab.mark,T=now();if(!k)return;if(!ab.base)ab.base={max:m.max,atk:m.atk};
+  if(ab.st==='rest'){if(T<ab.wait)return;if(ab.returns>=c.max||k.broken){m.beast=true;appear(m,k.rid,k.x,k.z);return}const r=haunt(m);if(r>=0){const p=r===k.rid?{x:k.x,z:k.z}:api.randomPoint(r,.25);appear(m,r,p.x,p.z)}return}
+  if(m.tgt)m.fightT=T;else if(!m.beast&&T-m.fightT>3){const r=haunt(m);if(r>=0&&r!==m.room&&!(api.nbRoom[m.room]&&api.nbRoom[m.room].has(r))){const p=api.randomPoint(r,.25);appear(m,r,p.x,p.z)}else m.fightT=T}};
+ /* raid.js fallM: true = it did not die after all */
+ const spare=m=>{if(m.mech===null||!m.ab.mark||m.ab.st!=='out')return false;const c=m.mech;
+  if(c.coffin){m.hp=1;flee(m);return true}
+  const ab=m.ab,k=ab.mark;if(k.broken||ab.returns>=c.phyl.max)return false;if(!ab.base)ab.base={max:m.max,atk:m.atk};
+  ab.returns++;const f=1-c.phyl.loss*ab.returns;ev('lich',{who:m.id,state:'fall',room:m.room,x:r2(m.x),z:r2(m.z),n:ab.returns,left:rd(f*100)});m.max=m.hp=M_max(1,r1(ab.base.max*f));m.atk=r2(ab.base.atk*f);ab.wait=now()+c.phyl.wait;hide(m);return true};
+ /* raid.js roomJob: what the squad in room rid has to smash first, and the smashing */
+ const quarry=rid=>{for(const k of marks)if(k.rid===rid&&!k.broken&&k.tries<20&&(k.kind==='phyl'||k.u.alive&&k.u.ab.st==='rest'))return k;return null};
+ const smash=(k,d,who)=>{const u=k.u,vamp=k.kind==='coffin';if(vamp){d=M_min(d,u.hp);u.hp-=d}else k.hp-=d;const left=vamp?u.hp:k.hp;
+  ev('smash',{what:k.kind,who:who.map(h=>h.id),room:k.rid,x:r2(k.x),z:r2(k.z),dmg:r1(d),hp:M_max(0,rd(left)),max:rd(vamp?u.max:k.max)});if(left>1e-6)return;
+  k.broken=true;if(vamp){u.hid=false;u.visible=true;ev('staked',{who:u.id,room:k.rid,x:r2(k.x),z:r2(k.z)});u.hp=0;api.fallM(u,'hero');return}
+  const t=k.cell===undefined?null:G.grid[k.cell];api.lost.push({pi:k.pi,cell:k.cell,relic:t?t.relic:undefined,why:'The heroes smashed the phylactery: your Lich and its relic are gone for good.'});ev('phylBroken',{who:u.id,room:k.rid,x:r2(k.x),z:r2(k.z)});
+  if(u.alive&&u.ab.st==='rest')u.ab.wait=0};
  const ability=u=>{if(!u.alive||!u.visible||u.thinkT>0||u.swing||held(u))return;const s=u.mech,ab=u.ab,T=now(),t=u.tgt;
+  if(s.raise&&T>=ab.next){ab.kids=(ab.kids||[]).filter(m=>m.alive);if(ab.kids.length<s.raise.max){ab.next=T+s.raise.cd;api.setAnim(u,'attack',u.dur);u.thinkT=.8;const ids=spawn(u,s.raise.k,1,1,'raise');ab.kids.push(M[M.length-1]);for(const id of ids){const m=M[+id.slice(1)];m.raised=true}return}}
+  if(s.mend&&T>=ab.next){let v=null,b=.8;for(const m of M)if(m!==u&&m.alive&&m.visible&&m.room>=0&&MIN[m.k].theme==='dragons'&&(m.room===u.room||api.nbRoom[u.room]&&api.nbRoom[u.room].has(m.room))&&m.hp/m.max<b){b=m.hp/m.max;v=m}
+   if(v){ab.next=T+s.mend.cd;ev('mend',{who:u.id,target:v.id});heal(v,s.mend.hp,'blood')}}
+  if(s.scream&&T>=ab.next){const hs=H.filter(h=>api.inside(h)&&hyp(h.x-u.x,h.z-u.z)<=s.scream.rng&&hallAt(h.cc)&&!stoned(h));if(hs.length){ab.next=T+s.scream.cd;u.thinkT=.7;api.setAnim(u,'attack',u.dur);ev('scream',{who:u.id,room:u.room,x:r2(u.x),z:r2(u.z),r:s.scream.rng,heroes:hs.map(h=>h.id)});for(const h of hs)stun(h,s.scream.stun,u,'scream');return}}
   if(s.summon&&t&&api.inside(t)){const due=ab.sum===0||(ab.sum===1&&u.hp<u.max*.5);if(due){ab.sum++;api.setAnim(u,'attack',u.dur);u.thinkT=.6;spawn(u,s.summon.k,s.summon.n,s.summon.hp);return}}
   if(s.petrify&&T>=ab.next&&u.cd<=1e-6){let v=null,b=1e9;for(const h of H)if(canSee(h,u)){const d=hyp(h.x-u.x,h.z-u.z);if(d<b){b=d;v=h}}if(v){ab.next=T+s.petrify.cd;startShot(u,v,'gaze',s.petrify.wind,8,petrifyLand);return}}
   if(!t||!api.inside(t)||u.cd>1e-6)return;const d=hyp(t.x-u.x,t.z-u.z);
@@ -187,6 +281,9 @@ function attach(R,api){
    if(T<f.blindU)live=true;
    if(!live)fxu.delete(u)}
   for(const u of mech){if(u.ab.latch)stepLatch(u);if(!u.alive)continue;const s=u.mech;
+   if(s.coffin){stepVampire(u,s.coffin);if(u.hid)continue}else if(s.phyl){stepLich(u,s.phyl);if(u.hid)continue}
+   if(s.shell){const l=api.lairs[u.lair];if(l&&!l.alive){u.hp=0;api.fallM(u,'hero')}continue}
+   if(s.eat)stepEat(u,s.eat);
    if(u.hid&&s.drop){let t=null,b=99;for(const h of H)if(api.inside(h)&&h.room===u.room){const d=hyp(h.x-u.x,h.z-u.z);if(d<b){b=d;t=h}} // creeps along the ceiling until it hangs over a hero
     if(t&&b<.35)reveal(u,t);else if(t){const k=M_min(1,s.drop.creep*DT/b);u.x+=(t.x-u.x)*k;u.z+=(t.z-u.z)*k}continue}
    if(u.hid){for(const h of H)if(api.inside(h)&&h.room===u.room&&hyp(h.x-u.x,h.z-u.z)<.75){reveal(u,h);break}continue}
@@ -216,10 +313,11 @@ function attach(R,api){
    if(s.engulf){stun(h,s.engulf.stun,u,'engulf');const a=M_min(h.carry||0,s.engulf.gold),rid=h.room>=0?h.room:u.room;if(a>0&&rid>=0){h.carry-=a;api.loot[rid]+=a;api.pileSet(rid);ev('absorb',{who:u.id,target:h.id,amount:rd(a),room:rid})}}}
   if(s.grab&&ab.grab&&t.alive){ab.grab=false;stun(t,s.grab,u,'grab')}
   if(s.latch&&t.alive&&!ab.latch)latch(u,t)
+  if(u.el&&(s.blood||ab.blood))elHit(u,tgs,d);
   if(s.leech)heal(u,d*tgs.length*s.leech,'leech')};
- const loot=(h,rid)=>{for(const m of mech)if(m.hid&&!m.mech.drop&&m.room===rid)reveal(m,h)};
- return{dress,ready,step,held,pre,hit,out,fall,loot,cure,canCure,stoned,rooted,petrify,astray,dark,respawn,stun,slow,burn,blind,knock,heal,reveal,spawn,walls/* perk hook A: Crushing Walls tunes a wall (w.p, w.dps) */,get on(){return on}}}
+ const loot=(h,rid)=>{for(const m of mech)if(m.hid&&m.mech.hide&&!m.mech.drop&&m.room===rid)reveal(m,h)};
+ return{ward,heroDied,spare,quarry,smash,marks,phylAt:c=>marks.some(k=>k.kind==='phyl'&&k.cell===c),dress,ready,step,held,pre,hit,out,fall,loot,cure,canCure,stoned,rooted,petrify,astray,dark,respawn,stun,slow,burn,blind,knock,heal,reveal,spawn,walls/* perk hook A: Crushing Walls tunes a wall (w.p, w.dps) */,get on(){return on}}}
 
-return{attach,SPEC,ABOUT,TYPES,SIZES,THEMES,kindInfo,PLAN_IDS:NEWPLANS2.map(p=>p.id)};
+return{attach,ELEMENTS,elementText,lookOf,dress,SPEC,ABOUT,TYPES,SIZES,THEMES,kindInfo,PLAN_IDS:NEWPLANS2.map(p=>p.id)};
 })();
 if(typeof module!=='undefined')module.exports={Enemies};

@@ -61,7 +61,7 @@ function hasPower(k){return activeRelics().some(r=>PLANS[r.id].power===k)}
 /* the relic tile: dealt onto the map each round, far from the entrance (at most RELIC_FAR steps, so a big map keeps it reachable), with 0-2 walls and at least one open side facing into the map.
    The relic stays there (it takes that floor space, not the room's plan slot) and works once the entrance connects to it. Returns {x,y,relic}. */
 function placeRelicTile(rnd){
- const N=G.N,have=new Set(G.grid.filter(t=>t&&t.relic).map(t=>t.relic)),left=RELICS.filter(p=>!have.has(p.id));if(!left.length)return null;
+ const N=G.N,have=new Set(G.grid.filter(t=>t&&t.relic).map(t=>t.relic).concat(G.run&&G.run.smashed||[]/* a phylactery the heroes destroyed never comes back */)),left=RELICS.filter(p=>!have.has(p.id));if(!left.length)return null;
  const ei=G.grid.findIndex(t=>t&&t.e.includes('entrance')),ex=ei<0?N>>1:ei%N,ey=ei<0?N-1:(ei/N)|0;
  const inside=(x,y)=>buildable(x,y),free=[];
  for(let i=0;i<N*N;i++){const x=i%N,y=(i/N)|0;if(inside(x,y)&&!G.grid[i]&&DIRS.every(([a,b])=>!inside(x+a,y+b)||!G.grid[(y+b)*N+x+a])&&DIRS.some(([a,b])=>inside(x+a,y+b)))free.push({x,y,d:Math.abs(x-ex)+Math.abs(y-ey)})}
@@ -242,10 +242,55 @@ function newGame(i,bump){const g=buildRound(i+1,CAMP.seed+(bump||0)*977,null,0,i
    A placement remembers the offer it came from. Taking it back (or losing its room) brings that offer back and sets the current one aside in G.pending;
    the next play returns to the set-aside offer instead of drawing, so take-back never gives a new draw. Deterministic in (run seed, draw number). */
 const HAND=3,OFFER_MIX={lair:54,trap:21,buff:20,prison:5}; // the kind of card is drawn first, so new creatures never crowd out traps and buffs
-const offerPool=maxRar=>CAMP.stdPlans.concat(POOL.filter(id=>RAR[PLANS[id].rarity].i<=(maxRar||0)));
+const offerPool=maxRar=>CAMP.stdPlans.concat(POOL.filter(id=>RAR[PLANS[id].rarity].i<=(maxRar||0))).filter(id=>typeOpen(PLANS[id])&&!planBar(PLANS[id],true));
+/* ---- enemy types: low creatures open the way for high ones ----
+   A lair of a type is dealt only while enough lairs of that type of a LOWER rarity stand in the dungeon: uncommon 1, rare 2, epic 3, legendary 4 (nothing to do for the lowest rarity a type has,
+   nor for creatures without a type). On top of that every common or uncommon lair built (any type, up to TIER_CAP) tilts all draws toward the rarer cards. */
+const TIER_NEED=[0,1,2,3,4],TIER_CAP=10,TIER_TILT=.15;
+const rarI=p=>RAR[p.rarity||'common'].i,typeOfPlan=p=>p&&p.type==='lair'?(MIN[p.k]||{}).theme||'':'';
+const lairsOf=(th,below)=>G.placed.filter(q=>{const p=G.plans[q.pi];return typeOfPlan(p)===th&&rarI(p)<below}).length;
+const typeFloor=th=>Math.min(...CAMP.stdPlans.concat(POOL).map(id=>PLANS[id]).filter(p=>typeOfPlan(p)===th).map(rarI)); // the lowest rarity a type is dealt in
+/* lairs of its type still missing before plan p can be dealt */
+const typeLack=p=>{const th=typeOfPlan(p),i=rarI(p);return!th||i<=typeFloor(th)?0:Math.max(0,TIER_NEED[i]-lairsOf(th,i))};
+const typeOpen=p=>!typeLack(p);
+const lowLairs=()=>G.placed.filter(q=>{const p=G.plans[q.pi];return p.type==='lair'&&rarI(p)<=1}).length;
+const TYPE_PULL=.3,TYPE_CAP=6; // on top of that, a type you build on purpose calls its own rarer lairs: without this a legendary turned up in 1 hand of 80
+const dragonCards=()=>dragonCards.n||(dragonCards.n=CAMP.stdPlans.concat(POOL).filter(id=>PLANS[id].element).length||1);
+const typePull=p=>{const th=p.type==='lair'?typeOfPlan(p):null;return(th?1+TYPE_PULL*Math.min(TYPE_CAP,lairsOf(th,rarI(p)))*rarI(p):1)/(p.element?dragonCards()/2:1)}; // the dragons share two cards' worth of luck, or they would crowd out everything else
+const dealW=p=>RAR[p.rarity].w*(1+TIER_TILT*Math.min(TIER_CAP,lowLairs())*rarI(p))*typePull(p);
+/* ---- the dragon (p.element) and its eggs (p.hatches) ----
+   One legendary dragon per dungeon. The moment it stands, every egg becomes the plan it hatches into; without a dragon (taken back) the hatchlings are eggs again. */
+const dragonAt=()=>G.placed.find(q=>G.plans[q.pi].element)||null;
+const dragonEl=()=>{const q=dragonAt();return q?G.plans[q.pi].element:null};
+function hatchEggs(){const on=!!dragonAt();let plans=null;
+ G.placed=G.placed.map(q=>{const p=G.plans[q.pi],to=on&&p.hatches?p.hatches:!on&&q.egg?q.egg:null;if(!to||!PLANS[to])return q;
+  plans=plans||G.plans.slice();const t=PLANS[to];plans[q.pi]=t.w===p.w&&t.h===p.h&&JSON.stringify(t.need)===JSON.stringify(p.need)?t:Object.assign({},t,{need:p.need,w:p.w,h:p.h}); /* it stays in the egg's own place, whatever a roost asks for */const n=Object.assign({},q);if(on)n.egg=p.id;else delete n.egg;return n});
+ if(plans)G.plans=plans}
+/* ---- anchors ---- a Vampire's coffin (p.anchor 'coffin': a tile in another room heroes can reach) and a Lich's phylactery (p.anchor 'relic': a claimed relic of its own).
+   A placement keeps the cell in q.at. The best one is taken by itself; moveAnchor changes it. */
+const anchorsUsed=pl=>new Set(G.placed.filter(q=>q!==pl&&q.at!==undefined&&G.plans[q.pi].anchor).map(q=>q.at));
+function anchorCells(p,pl,rid){const A=G.an,used=anchorsUsed(pl);
+ if(p.anchor==='relic')return A.relics.filter(r=>r.active&&!used.has(r.cell)).map(r=>r.cell);
+ const taken=takenCells(G.placed),out=[],d={},q=rid>=0?[rid]:[];if(rid>=0)d[rid]=0;for(let i=0;i<q.length;i++)for(const n of A.mAdj[q[i]]||[])if(!(n in d)){d[n]=d[q[i]]+1;q.push(n)}
+ const w={},e=A.entr.slice();for(const r of e)w[r]=0;for(let i=0;i<e.length;i++)for(const n of A.hAdj[e[i]]||[])if(!(n in w)){w[n]=w[e[i]]+1;e.push(n)}
+ for(const r of A.rooms){if(r.id===rid||!r.hero||(rid>=0&&!(r.id in d)))continue;for(const i of r.cells){const t=G.grid[i];if(stairs(t)||t.e.includes('entrance')||taken.has(i)||used.has(i))continue;out.push([-(d[r.id]||0),-(w[r.id]||0),t.s.filter(Boolean).length,i])}}
+ return out.sort((a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2]||a[3]-b[3]).map(c=>c[3])} // the room farthest from the crypt first, then the deepest one for the heroes, then the emptiest tile
+function fixAnchors(){const roomOf=G.an.roomOf;for(let k=0;k<G.placed.length;k++){const q=G.placed[k],p=G.plans[q.pi];if(!p.anchor)continue;
+  const cells=anchorCells(p,q,roomOf[q.rect.y*G.N+q.rect.x]);if(q.at!==undefined&&cells.includes(q.at))continue;
+  const same=q.at!==undefined?cells.find(i=>roomOf[i]===roomOf[q.at]):undefined,at=same!==undefined?same:cells[0],n=Object.assign({},q);if(at===undefined)delete n.at;else n.at=at;G.placed=G.placed.map(o=>o===q?n:o)}}
+const anchorOf=pl=>pl&&G.plans[pl.pi].anchor&&!G.result?anchorCells(G.plans[pl.pi],pl,G.an.roomOf[pl.rect.y*G.N+pl.rect.x]):[];
+function moveAnchor(pi,cell){const q=planPlaced(pi);if(!q||!anchorOf(q).includes(cell))return false;if(q.at===cell)return true;snap();G.placed=G.placed.map(o=>o===q?Object.assign({},q,{at:cell}):o);analyze();return true}
+const phylacteries=()=>new Set(G.placed.filter(q=>q.at!==undefined&&G.plans[q.pi].anchor==='relic').map(q=>q.at)); // relic cells heroes smash instead of stealing
+/* '' when plan p may be built in this dungeon at all (whatever the room), else why not. deal = only the reasons that keep a card out of the deck */
+function planBar(p,deal){
+ if(p.element&&dragonAt())return'Only one dragon can rule a dungeon';
+ if(p.hatches&&dragonAt())return'Eggs only come before the dragon';
+ if(!deal&&p.anchor==='relic'&&!anchorCells(p,null,-1).length)return'Needs a claimed relic as its phylactery';
+ if(!deal&&p.anchor==='coffin'&&!anchorCells(p,null,-1).length)return'Needs a second room for the coffin';
+ return''}
 function drawAt(n){const rnd=mulberry32((Math.imul(G.run.seed|0,48611)+Math.imul(n,92821)+5)|0),pool=offerPool(G.L.maxRar),out=[];
  while(out.length<HAND&&pool.length){const kinds=Object.keys(OFFER_MIX).filter(t=>pool.some(id=>PLANS[id].type===t)),t=pick(rnd,kinds.map(t=>[t,OFFER_MIX[t]]));
-  const id=pick(rnd,pool.filter(id=>PLANS[id].type===t).map(id=>[id,RAR[PLANS[id].rarity].w]));out.push(id);pool.splice(pool.indexOf(id),1)}
+  const id=pick(rnd,pool.filter(id=>PLANS[id].type===t).map(id=>[id,dealW(PLANS[id])]));out.push(id);pool.splice(pool.indexOf(id),1)}
  if(n===1&&!out.some(id=>PLANS[id].type==='lair')&&out.length){const l=offerPool(G.L.maxRar).filter(id=>PLANS[id].type==='lair'),b=['skeleton','goblin'].filter(id=>l.includes(id)),q=b.length?b:l;if(q.length)out[out.length-1]=q[Math.floor(rnd()*q.length)]} // the very first hand always holds something to put minions in
  return out}
 function drawOffer(){G.draws=(G.draws||0)+1;return drawAt(G.draws)}
@@ -390,6 +435,7 @@ function wallHug(x0,y0,w,h){
  return walls/(2*(w+h))-doors}
 function reach(start,adj){const seen=new Set(start),q=[...start];while(q.length){const r=q.pop();for(const n of(adj[r]||[]))if(!seen.has(n)){seen.add(n);q.push(n)}}return seen}
 function analyze(){
+ hatchEggs();
  const N=G.N,roomOf=new Array(N*N).fill(-1),rooms=[];
  for(let i=0;i<N*N;i++){const t=G.grid[i];if(!t)continue;if(roomOf[i]>=0)continue;
   const room={id:rooms.length,cells:[],c:0,w:0,b:0,a:0},st=[i];roomOf[i]=room.id;
@@ -414,6 +460,7 @@ function analyze(){
  // placed room plans stay valid only while their rectangle is still one open room that still meets the plan's needs
  const okRect=(r,rid)=>{for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++){const i=y*N+x,t=G.grid[i];
   if(!t||roomOf[i]!==rid||stairs(t)||(x<r.x+r.w-1&&t.e[1]!==0)||(y<r.y+r.h-1&&t.e[2]!==0))return false}return true};
+ const relics=[];G.grid.forEach((t,i)=>{if(t&&t.relic)relics.push({id:t.relic,cell:i,rid:roomOf[i],active:hero.has(roomOf[i])})}); // walkable from the entrance: open floor and doors only
  const keep=[],hosts={},roomAt=q=>roomOf[q.rect.y*N+q.rect.x],addHost=(rid,q)=>(hosts[rid]=hosts[rid]||[]).push(q);
  const lost=[];
  for(let pl of G.placed){const p=G.plans[pl.pi],rid=roomAt(pl),room=rooms[rid];
@@ -423,14 +470,16 @@ function analyze(){
    site=findSites(room,roomOf,p,avoid).find(s=>p.site==='hall'?(s.w>1)===(was.w>1)&&rectCells(s).some(i=>mine.has(i)):s.x===was.x&&s.y===was.y&&s.side===was.side);
    if(site)pl=Object.assign({},pl,{rect:site})}
   const taken=takenCells(hosts[rid]); // two rooms may have merged: the earlier plan stays put, a later one survives only if it can share
-  if(room&&canHost(hosts[rid],p)&&(p.site?!!site:okRect(pl.rect,rid))&&!rectCells(pl.rect).some(i=>taken.has(i))&&SKEYS.every(k=>(d.need[k]||0)<=room[k])){keep.push(pl);addHost(rid,pl)}
+  if(room&&canHost(hosts[rid],p)&&(p.site?!!site:okRect(pl.rect,rid))&&!rectCells(pl.rect).some(i=>taken.has(i))&&SKEYS.every(k=>(d.need[k]||0)<=room[k])&&(p.anchor!=='relic'||relics.filter(r=>r.active).length>keep.filter(q=>G.plans[q.pi].anchor==='relic').length)){keep.push(pl);addHost(rid,pl)}
   else{lost.push(pl);G.recalled.push(planName(p))}}
  if(lost.length){returnPlans(lost,keep);for(const k in hosts)delete hosts[k];for(const q of G.placed)addHost(roomAt(q),q)}else G.placed=keep; // returnPlans renumbers the placements
+ G.an={rooms,roomOf,exits:0,exitsOK:0,doors,secrets,hAdj,mAdj,entr,hosts,relics,windows:[],doorList};fixAnchors();if(lost.length)hatchEggs();
+ for(const k in hosts)hosts[k]=hosts[k].map(q=>G.placed.find(o=>o.pi===q.pi)||q); // anchors and hatchlings replace placement objects
  for(const room of rooms){const here=hosts[room.id],taken=takenCells(here);
   room.pfit=G.plans.map(p=>{const d=planDims(p),rect=planSite(room,roomOf,p,taken),lack=[];
   for(const k of SKEYS)if((d.need[k]||0)>room[k])lack.push(k);
-  return{rect,lack,ok:!!rect&&!lack.length&&canHost(here,p),count:p.type==='lair'?minionCount(p,room.open):0}})}
- const relics=[];G.grid.forEach((t,i)=>{if(t&&t.relic)relics.push({id:t.relic,cell:i,rid:roomOf[i],active:hero.has(roomOf[i])})}); // walkable from the entrance: open floor and doors only
+  const bar=planBar(p)||(p.anchor==='coffin'&&!anchorCells(p,null,room.id).length?'Needs a second room for the coffin':'');
+  return{rect,lack,bar,ok:!!rect&&!lack.length&&!bar&&canHost(here,p),count:p.type==='lair'?minionCount(p,room.open):0}})}
  /* windows between two different rooms (both faces are 'window'): sight and attacks pass, movement does not. dir = from cellA towards cellB (1 E, 2 S); a/b = room ids */
  const windows=[];for(let i=0;i<N*N;i++){const t=G.grid[i];if(!t)continue;const x=i%N,y=(i/N)|0;
   for(const d of[1,2]){const nx=x+DIRS[d][0],ny=y+DIRS[d][1];if(nx>=N||ny>=N||t.e[d]!=='window')continue;const k=ny*N+nx,nt=G.grid[k];
@@ -445,14 +494,14 @@ function analyze(){
 /* every card costs the same, whatever its rarity: the price climbs with each card bought this round (50, 75, 100, 125, 150, 200, 250, 300, 350, 400, 500, then +100 each). A reroll is a flat 50g. */
 const PRICE_LADDER=[50,75,100,125,150,200,250,300,350,400,500],REROLL_COST=50;
 const perkPrice=n=>n<PRICE_LADDER.length?PRICE_LADDER[n]:PRICE_LADDER[PRICE_LADDER.length-1]+100*(n-PRICE_LADDER.length+1);
-const PERK_KINDS={perk_rations:['goblin','ogre','dragon'],perk_goblin_shivs:['goblin'],perk_bone_plating:['skeleton'],perk_ogre_club:['ogre'],perk_soul_scepter:['skeleton'],perk_dragonfire_gland:['dragon'],
- /* perks C */perk_goblin_bombs:['goblin'],perk_reassembly:['skeleton'],perk_troll_blood:['troll'],perk_wing_buffet:['dragon'],perk_mimic_chest:['mimic'],perk_ghost_tenant:['ghost'],perk_necromancer_apprentice:['skeleton'],perk_wolf_riders:['goblin']}; // lair cards limited to some minion models (plan.k)
+const PERK_KINDS={perk_rations:['goblin','ogre','dragon','drake'],perk_thick_skull:['skeleton'],perk_exploding_bones:['skeleton'],perk_army_of_dead:['skeleton'],perk_goblin_shivs:['goblin'],perk_bone_plating:['skeleton'],perk_ogre_club:['ogre'],perk_soul_scepter:['skeleton'],perk_dragonfire_gland:['dragon','drake'],
+ /* perks C */perk_goblin_bombs:['goblin'],perk_reassembly:['skeleton'],perk_troll_blood:['troll'],perk_wing_buffet:['dragon','drake'],perk_mimic_chest:['mimic'],perk_ghost_tenant:['wisp','ghost'],perk_necromancer_apprentice:['skeleton'],perk_wolf_riders:['goblin']}; // lair cards limited to some minion models (plan.k)
 const MAGIC=['mage','wizard','archmage','priest','cleric','archon'],LOCK_HP=36; // a magic user opens a locked door in 2 ticks; otherwise every hero takes 1 off per tick (3 heroes: 12 ticks)
 const POISON_DMG=2,POISON_TICKS=3,WHET=1.4;
 /* perks C: what counts as MAGIC (Hush Ward, Boiling Troll Blood, the ghost's dodge, Arcane Lock...). ONE shared tag list: magic hero classes (MAGIC), hero abilities (heroes.js AB ids),
    area spells (aoe names), minion powers (enemies.js SPEC fields); any unit with magic:true is a magic user too. Healing is always magic.
    A future magic class / spell / power only needs its tag added here. */
-const MAGIC_TAGS={cls:MAGIC,ab:['ward','surge','spark','mend','undead','rites'],aoe:['Fireball','Smiting Aura','Soul Blast','Chain Spark'],mech:['leech','summon','gaze','petrify']};
+const MAGIC_TAGS={cls:MAGIC,ab:['ward','surge','spark','mend','undead','rites'],aoe:['Fireball','Smiting Aura','Soul Blast','Chain Spark'],mech:['leech','summon','gaze','petrify','mend','raise','scream']};
 const magicUser=u=>!!u&&(MAGIC_TAGS.cls.includes(u.cls)||u.magic===true);
 const allPerks=()=>typeof PERKS==='undefined'?[]:PERKS;
 const perkInfo=id=>allPerks().find(p=>p.id===id);
@@ -537,13 +586,13 @@ function perkMinion(m,i,n,ids,banner){
  if(has('perk_goblin_shivs')&&is('goblin'))atk+=2;
  if(has('perk_war_drums'))m.haste=1.33; // +33% attack speed: cooldown / 1.33
  if(has('perk_bone_plating')&&is('skeleton'))hp*=1.4;
- if(i===at.lich&&is('skeleton')){hp*=4;atk*=3;m.lich=true;m.name='Lich';m.icon='☠️';m.aoe={name:'Soul Blast',hits:3,share:1}}
+ if(i===at.lich&&is('skeleton')){hp*=4;atk*=3;m.lich=true;m.name='Bone Mage';m.icon='🔱';m.aoe={name:'Soul Blast',hits:3,share:1}}
  if(i===at.titan){hp*=3;atk*=2;m.titan=true;m.name='Titan '+m.name}
  if(i===at.ration&&PERK_KINDS.perk_rations.includes(m.k))hp*=1.1;
  if(banner){hp*=1.2;atk*=1.2}
  if(has('perk_ogre_club')&&is('ogre'))m.aoe={name:'Sweep',hits:3,share:1}; // enemies: every ogre sweeps 2 at full damage (enemies.js); the club makes it 3
- if(has('perk_dragonfire_gland')&&is('dragon'))m.aoe={name:'Dragonfire',hits:99,share:.6};
- if(has('perk_armor'))m.armor=1;
+ if(has('perk_dragonfire_gland')&&(is('dragon')||is('drake')))m.aoe={name:'Dragonfire',hits:99,share:.6};
+ if(has('perk_armor'))m.armor=(m.armor||0)+1; // Scaleguards already have scales
  if(has('perk_poison_vials'))m.poison=true;
  if(has('perk_second_life'))m.lives=1; // gets back up once with 10 HP (raid.js REVIVE_HP)
  m.atk=Math.round(atk*100)/100;m.hp=m.max=Math.round(hp*10)/10}
@@ -694,8 +743,12 @@ function buildRound(round,seed,carry,extra,presetIndex){
  if(carry){
   const ox=ng.org.x-carry.org.x,oy=ng.org.y-carry.org.y; // the map grew around the dungeon: every old coordinate shifts by (ox,oy)
   for(let i=0;i<carry.N*carry.N;i++){const t=carry.grid[i];if(t)ng.grid[((i/carry.N|0)+oy)*N+(i%carry.N)+ox]=Object.assign({},t,{e:t.e.slice(),s:t.s.slice()})}
-  ng.plans=carry.placed.map(q=>carry.plans[q.pi]); // built rooms persist; the offer is drawn afresh each round
-  ng.placed=carry.placed.map((q,i)=>({pi:i,offer:q.offer,hid:q.hid,rect:Object.assign({},q.rect,{x:q.rect.x+ox,y:q.rect.y+oy})}));
+  /* what the raid took for good (result.lost, raid.js): broken eggs, a Lich whose phylactery was smashed (with the relic itself) */
+  const gone=carry.result&&carry.result.lost||[],stay=carry.placed.filter(q=>!gone.some(l=>l.pi===q.pi)),shift=i=>((i/carry.N|0)+oy)*N+(i%carry.N)+ox;
+  ng.gone=gone.map(l=>l.why);ng.run.smashed=(carry.run.smashed||[]).concat(gone.filter(l=>l.relic).map(l=>l.relic));
+  for(const l of gone)if(l.cell!==undefined&&ng.grid[shift(l.cell)]){const t=ng.grid[shift(l.cell)]=Object.assign({},ng.grid[shift(l.cell)]);delete t.relic}
+  ng.plans=stay.map(q=>carry.plans[q.pi]); // built rooms persist; the offer is drawn afresh each round
+  ng.placed=stay.map((q,i)=>{const o={pi:i,offer:q.offer,hid:q.hid,rect:Object.assign({},q.rect,{x:q.rect.x+ox,y:q.rect.y+oy})};if(q.egg)o.egg=q.egg;if(q.at!==undefined)o.at=shift(q.at);return o});
   ng.inv=(carry.inv||[]).map(c=>c.on&&c.on.cell!==undefined?{uid:c.uid,id:c.id,on:{cell:((c.on.cell/carry.N|0)+oy)*N+(c.on.cell%carry.N)+ox,d:c.on.d}}:c.on&&c.on.rc!==undefined?{uid:c.uid,id:c.id,on:{rc:((c.on.rc/carry.N|0)+oy)*N+(c.on.rc%carry.N)+ox}}:c); // door cells and room-card cells shift with the map
   ng.draws=carry.draws||0;
   Object.assign(ng.run,{score:carry.run.score||0,purse:carry.run.purse||0,uid:carry.run.uid||0,gold:carry.run.gold,offset:{dx:ox,dy:oy},grew:L.map.grew,history:(carry.run.history||[]).slice()})

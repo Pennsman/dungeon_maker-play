@@ -40,7 +40,7 @@ var Heroes=(function(){
   quick:{fam:'archer',name:'Quick Draw',desc:'shoots 33% more often'},
   pin:{fam:'archer',name:'Pinning Shot',desc:'a hit slows the monster to 60% speed for 2 s'},
   mend:{fam:'healer',name:'Mending',desc:'heals 50% more'},
-  undead:{fam:'healer',name:'Turn Undead',desc:'double damage against skeletons, liches and risen heroes'},
+  undead:{fam:'healer',name:'Turn Undead',desc:'double damage against the undead'},
   rites:{fam:'healer',name:'Last Rites',desc:'once per raid, saves a squadmate in the same room from death (back at 30% HP)'}};
  const NAMES=[['Aldric','m'],['Brenna','f'],['Cedric','m'],['Dagny','f'],['Edmund','m'],['Freya','f'],['Gareth','m'],['Hilda','f'],['Ivo','m'],['Jorunn','f'],['Kasimir','m'],['Liesel','f'],
   ['Merek','m'],['Nessa','f'],['Osric','m'],['Petra','f'],['Quentin','m'],['Rowena','f'],['Sigurd','m'],['Tamsin','f'],['Ulric','m'],['Vala','f'],['Wulfric','m'],['Ysolde','f'],
